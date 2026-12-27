@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="application-version" content="0.1.0">
+    <meta name="theme-color" content="#07131d">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon.svg?v=3" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <title>JARVIS // Local Interface</title>
+    <link rel="stylesheet" href="/style.css?v=204">
+    <script src="/app.js?v=187" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="rail" aria-label="Primary navigation">
+        <button class="rail-brand" type="button" data-view="home" aria-label="JARVIS home">
+          <span><img src="/icon.svg?v=3" alt="" aria-hidden="true"></span>
+        </button>
+        <nav class="rail-nav">
+          <button class="rail-button active" type="button" data-view="home" title="Command center" aria-label="Command center">
+            <span class="rail-glyph">⌂</span><small>CORE</small>
+          </button>
+          <button class="rail-button" type="button" data-view="actions" title="Actions" aria-label="Actions">
+            <span class="rail-glyph">⌁</span><small>ACTIONS</small>
+          </button>
+          <button class="rail-button" type="button" data-view="system" title="System" aria-label="System">
+            <span class="rail-glyph">◫</span><small>SYSTEM</small>
+          </button>
+
+        </nav>
+      </aside>
+
+      <div class="interface">
+        <header class="topbar">
+          <div>
+            <div class="brand-line" role="img" aria-label="JARVIS">
+              <span class="brand-wordmark" aria-hidden="true">JARVI</span>
+              <span class="brand-reactor" aria-hidden="true"><img src="/icon.svg?v=3" alt=""></span>
+            </div>
+            <span class="brand-subline">LOCAL INTELLIGENCE OS // <b id="sector-label">COMMAND CENTER</b></span>
+          </div>
+          <div class="topbar-actions">
+            <div class="connection"><span class="pulse"></span><span id="connection-label">LOCAL LINK</span></div>
+            <button id="update-button" class="update-button" type="button">CHECK UPDATES</button>
+            <div class="device-status" aria-label="Device status">
+              <div id="battery-status" class="battery-status" data-state="checking"
+                role="status" aria-live="polite" aria-label="Battery status checking">
+                <span class="battery-icon" aria-hidden="true"><span id="battery-fill"></span></span>
+                <span id="battery-percent">--%</span>
+                <span id="battery-state">CHECKING</span>
+              </div>
+              <div class="clock-stack">
+                <time id="clock" class="clock" datetime="">--:-- IST</time>
+                <time id="calendar-date" class="clock-date" datetime="">-- --- ----</time>
+              </div>
+              <button id="settings-button" class="topbar-settings-button" type="button" title="Settings" aria-haspopup="dialog"
+                aria-controls="settings-modal" aria-label="Settings">
+                <span class="topbar-settings-glyph" aria-hidden="true">⚙</span><span>SETTINGS</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div class="workspace">
+          <section id="home-view" class="workspace-view active" aria-label="Command center">
+            <div class="hero-grid">
+              <section class="assistant-stage" aria-label="Assistant status">
+                <div class="stage-grid">
+                  <div class="stage-copy">
+                    <span id="assistant-status" class="eyebrow" data-state="checking">ASSISTANT STATUS : CHECKING</span>
+                    <span class="stage-voice-readout">
+                      <small>VOICE LINK</small>
+                      <strong id="voice-availability" data-state="checking">CHECKING</strong>
+                    </span>
+                    <div class="assistant-wordmark">
+                      <span class="assistant-brand-lockup" role="img" aria-label="JARVIS">
+                        <span class="brand-wordmark" aria-hidden="true">JARVI</span>
+                        <span class="brand-reactor assistant-brand-reactor" aria-hidden="true"><img src="/icon.svg?v=3" alt=""></span>
+                      </span>
+                      <div class="assistant-action-status">
+                        <span class="state-dot"></span>
+                        <strong id="state-label">IDLE</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="stage-top-readouts">
+                    <span><small>PROTOCOL</small><strong>LOCAL FIRST</strong></span>
+                    <span><small>SECURITY</small><strong id="hero-security">ENFORCED</strong></span>
+                    <span class="stage-model-readout"><small>MODEL</small><strong id="provider">CONNECTING</strong></span>
+                    <span><small>SESSION</small><strong id="session-state">READY</strong></span>
+                    <span class="stage-voice-toggle-readout">
+                      <small>VOICE</small>
+                      <button id="speech-output-button" class="stage-speech-toggle" type="button"
+                        aria-label="Turn voice replies on" aria-pressed="false" disabled>OFF</button>
+                    </span>
+                  </div>
+                  <button id="reactor" class="reactor" data-state="IDLE" type="button"
+                    aria-label="Enable voice interaction">
+                    <canvas class="reactor-sphere" width="224" height="224" aria-hidden="true"></canvas>
+                    <span class="reactor-core"></span>
+                    <span class="reactor-ring ring-one"></span>
+                    <span class="reactor-ring ring-two"></span>
+                    <span class="reactor-ring ring-three"></span>
+                    <span class="reactor-ring ring-cyan"></span>
+                    <span class="reactor-ticks"></span>
+                    <span class="reactor-crackle crackle-a"></span>
+                    <span class="reactor-crackle crackle-b"></span>
+                    <span class="reactor-crackle crackle-c"></span>
+                    <span class="reactor-lightning lightning-a" aria-hidden="true"></span>
+                    <span class="reactor-lightning lightning-b" aria-hidden="true"></span>
+                    <span class="reactor-caption">VOICE LINK</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <div id="conversation-resizer" class="conversation-resizer" role="separator"
+              aria-label="Resize conversation height" aria-orientation="horizontal"
+              aria-controls="conversation-panel" aria-describedby="conversation-resizer-help"
+              aria-valuemin="40" aria-valuemax="70" aria-valuenow="60"
+              aria-valuetext="Conversation panel height 60 percent of the workspace" tabindex="0"
+              title="Drag vertically or use the up and down arrow keys to resize">
+              <span id="conversation-resizer-help" class="visually-hidden">
+                Drag up or down, or use the arrow keys, to resize the conversation panel. Double-click to restore its default height.
+              </span>
+            </div>
+
+            <section id="conversation-panel" class="console">
+              <div class="section-heading chat-heading">
+                <div class="chat-heading-title">
+                  <span class="chat-heading-title-copy">
+                    <span class="chat-heading-lockup" role="img" aria-label="JARVIS">
+                      <strong aria-hidden="true">JARVI</strong>
+                      <span class="chat-heading-mark" aria-hidden="true"><img src="/icon.svg?v=3" alt=""></span>
+                    </span>
+                    <small>JARVIS, PERSONAL ASSISTANT</small>
+                  </span>
+                </div>
+                <div class="conversation-credit">
+                  <span>Powered by</span>
+                  <img class="conversation-credit-logo" src="/dg-labs-mark.png" alt="" aria-hidden="true">
+                  <strong>DG LABS</strong>
+                </div>
+                <div class="conversation-actions">
+                  <button id="clear-transcript" class="text-button" type="button">CLEAR</button>
+                  <span class="live-indicator"><span></span> LIVE</span>
+                </div>
+              </div>
+              <div id="transcript" class="transcript" role="log" aria-live="polite">
+              </div>
+              <form id="command-form" class="command-form">
+                <label class="visually-hidden" for="command">Message JARVIS</label>
+                <div class="composer-shell">
+                  <textarea id="command" name="command" rows="1" maxlength="20000" autocomplete="off"
+                    placeholder="Message JARVIS…" required></textarea>
+                  <div class="composer-actions">
+                    <button id="voice-button" class="mic-status-button" type="button" aria-label="Enable voice interaction"
+                      title="Microphone off">
+                      <svg class="mic-status-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
+                        <path d="M5.5 11.5v.5a6.5 6.5 0 0 0 13 0v-.5M12 18.5V21M8.5 21h7"/>
+                        <path class="mic-mute-slash" d="M4 4 20 20"/>
+                      </svg>
+                    </button>
+                    <button class="send-button" type="submit" aria-label="Send message" title="Send message">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m22 2-7 20-4-9-9-4Z"/>
+                        <path d="M22 2 11 13"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          </section>
+
+          <section id="actions-view" class="workspace-view" aria-label="Actions">
+            <div class="view-heading">
+              <div>
+                <span class="eyebrow">QUICK COMMANDS // DIRECT CONTROL</span>
+                <h1>Action Space</h1>
+              </div>
+              <div class="action-header-status" aria-label="Action security status">
+                <span class="action-status-dot"></span>
+                <div><small>SECURITY</small><strong>ALLOWLISTED</strong></div>
+              </div>
+            </div>
+            <div class="action-grid">
+              <button class="action-card" type="button" data-command="/briefing"><span>01</span><strong>Daily briefing</strong><small>Review notes and tasks</small><b>CONFIRM →</b></button>
+              <button class="action-card" type="button" data-command="/save-notepad" data-compose><span>02</span><strong>Write to Notepad</strong><small>Enter a note to draft and save</small><b>WRITE →</b></button>
+              <button class="action-card" type="button" data-command="open file explorer"><span>03</span><strong>File Explorer</strong><small>Open a local file window</small><b>CONFIRM →</b></button>
+              <button class="action-card" type="button" data-command="/calculate 2+2" data-compose><span>04</span><strong>Calculator Engine</strong><small>Enter a math expression</small><b>CALCULATE →</b></button>
+              <button class="action-card" type="button" data-command="/browser-read"><span>05</span><strong>Chrome tab</strong><small>Read a tab granted through the optional extension</small><b>CONFIRM →</b></button>
+              <button class="action-card" type="button" data-command="/search " data-compose><span>06</span><strong>Chrome search</strong><small>Enter a Google search query</small><b>SEARCH →</b></button>
+              <button class="action-card" type="button" data-command="/add-task " data-compose><span>07</span><strong>Add task</strong><small>Enter a task description</small><b>ADD →</b></button>
+              <button class="action-card" type="button" data-command="/create-note " data-compose><span>08</span><strong>Create note</strong><small>Enter title | content</small><b>CREATE →</b></button>
+            </div>
+            <p class="settings-note">Chrome access is optional and limited to one tab you grant in the JARVIS extension. Every read, click, or text entry requires a separate approval.</p>
+            <details class="action-utility">
+              <summary>Summarize webpage or email</summary>
+            <section class="summary-panel" aria-labelledby="summary-title">
+              <div class="settings-security-heading">
+                <div class="modal-kicker">LOCAL AI // PRIVATE</div>
+                <h2 id="summary-title">Summarize webpage or email</h2>
+                <p class="setting-help">Paste text to summarize on this PC. It is sent only to the local AI model and is not saved in conversation memory.</p>
+              </div>
+              <form id="summarize-text-form">
+                <label class="setting-field" for="summary-source">
+                  <span>Text type</span>
+                  <select id="summary-source" name="source">
+                    <option value="webpage">Webpage</option>
+                    <option value="email">Email</option>
+                  </select>
+                </label>
+                <label class="setting-field" for="summary-text">
+                  <span>Webpage or email text</span>
+                  <textarea id="summary-text" name="text" rows="7" maxlength="20000"
+                    placeholder="Paste the text you want JARVIS to summarize…" required></textarea>
+                </label>
+                <div class="settings-actions">
+                  <button class="button-primary" type="submit">SUMMARIZE LOCALLY</button>
+                </div>
+              </form>
+              <p id="summary-status" class="setting-help" role="status" aria-live="polite"></p>
+              <pre id="summary-output" class="summary-output" hidden></pre>
+            </section>
+            </details>
+          </section>
+
+          <section id="system-view" class="workspace-view" aria-label="System">
+            <div class="view-heading">
+              <div><span class="eyebrow">LOCAL HEALTH</span><h1>System Status</h1></div>
+              <p>Runtime information from the authenticated local service.</p>
+            </div>
+            <div class="status-toolbar">
+              <span id="status-refresh-message" role="status" aria-live="polite">Status updates automatically</span>
+              <button id="refresh-system-status" type="button">Refresh status</button>
+            </div>
+            <div class="status-grid">
+              <article class="status-card"><small>SERVICE UPTIME</small><strong id="system-uptime">CHECKING</strong></article>
+              <article class="status-card"><small>JARVIS VERSION</small><strong id="system-version">CHECKING</strong></article>
+              <article class="status-card"><small>OPERATING SYSTEM</small><strong id="system-os">CHECKING</strong></article>
+              <article class="status-card"><small>PYTHON RUNTIME</small><strong id="system-python">CHECKING</strong></article>
+              <article class="status-card"><small>LAST STATUS REFRESH</small><strong id="system-refreshed">CHECKING</strong></article>
+              <article class="status-card"><small>LOCAL SERVICE</small><strong id="system-connection">Checking</strong></article>
+              <article class="status-card"><small>MODEL PROVIDER</small><strong id="system-provider">CONNECTING</strong></article>
+              <article class="status-card"><small>VOICE MODULE</small><strong id="system-voice">CHECKING</strong></article>
+              <article class="status-card"><small>AUDIT LOG</small><strong id="system-audit">— EVENTS</strong></article>
+              <article id="memory-capacity-card" class="status-card" data-state="ready">
+                <small>LOCAL MEMORY // 1 GB TEMPORARY + 4 GB LONG-TERM</small>
+                <strong id="memory-capacity-label">CHECKING</strong>
+                <div id="memory-capacity-bar" class="status-bar" role="progressbar"
+                  aria-label="Local memory usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <i></i>
+                </div>
+                <span id="temporary-memory-label" class="setting-help">Temporary // CHECKING</span>
+                <span id="long-term-memory-label" class="setting-help">Long-term // CHECKING</span>
+                <span id="memory-capacity-warning" class="setting-help" role="status" aria-live="polite"></span>
+              </article>
+            </div>
+            <div class="status-details" aria-label="Status details">
+              <details name="system-status-detail"><summary>Model details</summary><dl>
+                <dt>Provider</dt><dd id="detail-provider">Unavailable</dd>
+                <dt>Model</dt><dd id="detail-model">Unavailable</dd>
+                <dt>Engine status</dt><dd id="detail-engine">Not checked</dd>
+              </dl></details>
+              <details name="system-status-detail"><summary>Voice details</summary><dl>
+                <dt>Voice model</dt><dd id="detail-voice">Unavailable</dd>
+                <dt>Tamil voice</dt><dd id="detail-tamil">Unavailable</dd>
+                <dt>Wake word</dt><dd id="detail-wake">Unavailable</dd>
+              </dl></details>
+              <details name="system-status-detail"><summary>Memory details</summary><dl>
+                <dt>Used</dt><dd id="detail-used">Unavailable</dd>
+                <dt>Limit</dt><dd id="detail-limit">Unavailable</dd>
+                <dt>Capacity state</dt><dd id="detail-capacity">Unavailable</dd>
+              </dl></details>
+            </div>
+          </section>
+
+
+        </div>
+      </div>
+    </main>
+
+    <dialog id="auth-modal" class="confirmation-modal auth-modal" aria-labelledby="auth-title">
+      <form id="auth-form">
+        <div class="modal-kicker">LOCAL ACCESS // AUTHENTICATION REQUIRED</div>
+        <h2 id="auth-title">Unlock JARVIS</h2>
+        <p>Enter the local session password</p>
+        <label class="setting-field" for="session-password">
+          <span>Local session password</span>
+          <input id="session-password" name="session-password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="auth-error" class="auth-error" role="status" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button id="cancel-auth" class="button-secondary" type="button">CANCEL</button>
+          <button class="button-primary" type="submit">UNLOCK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirmation-modal" class="confirmation-modal" aria-labelledby="modal-title">
+      <div class="modal-kicker">PRIVILEGED ACTION // REVIEW REQUIRED</div>
+      <h2 id="modal-title">Awaiting confirmation</h2>
+      <p id="confirmation-summary"></p>
+      <p class="modal-warning">This action will not run unless you approve it.</p>
+      <div class="modal-actions">
+        <button id="deny-button" class="button-secondary" type="button">DENY</button>
+        <button id="approve-button" class="button-primary" type="button">APPROVE</button>
+      </div>
+    </dialog>
+
+    <dialog id="settings-modal" class="settings-modal" aria-labelledby="settings-title">
+      <div class="settings-heading">
+        <div>
+          <h2 id="settings-title">Settings</h2>
+          <div class="modal-kicker">JARVIS-CONFIG</div>
+        </div>
+        <button id="close-settings" class="close-button" type="button" aria-label="Close settings">×</button>
+      </div>
+      <p id="settings-save-status" class="setting-help settings-save-status" role="status" aria-live="polite"></p>
+      <div class="settings-sections" role="group" aria-label="Settings sections">
+        <button id="settings-general-button" class="settings-section-button"
+          type="button" aria-controls="general-settings-panel" aria-pressed="true">
+          GENERAL
+        </button>
+        <button id="settings-provider-button" class="settings-section-button"
+          type="button" aria-controls="provider-settings-panel" aria-pressed="false">
+          AI PROVIDER
+        </button>
+
+        <button id="settings-local-system-button" class="settings-section-button"
+          type="button" aria-controls="local-system-settings-panel" aria-pressed="false">
+          LOCAL SYSTEM SETTINGS
+        </button>
+        <button id="settings-custom-button" class="settings-section-button"
+          type="button" aria-controls="custom-settings-panel" aria-pressed="false">
+          CUSTOM JARVIS
+        </button>
+        <button id="settings-display-button" class="settings-section-button"
+          type="button" aria-controls="display-settings-panel" aria-pressed="false">
+          DISPLAY
+        </button>
+        <button id="settings-profile-button" class="settings-section-button"
+          type="button" aria-controls="profile-settings-panel" aria-pressed="false">
+          PROFILE
+        </button>
+        <button id="settings-contact-developer-button" class="settings-section-button"
+          type="button" aria-controls="contact-developer-panel" aria-pressed="false">
+          CONTACT DEVELOPER
+        </button>
+        <button id="settings-security-button" class="settings-section-button"
+          type="button" aria-controls="security-settings-panel" aria-pressed="false">
+          SECURITY
+        </button>
+      </div>
+      <section id="general-settings-panel" aria-labelledby="settings-general-button">
+        <form id="settings-form" class="settings-pane-card">
+        <div class="settings-security-heading">
+          <div class="modal-kicker">GENERAL // PERSONAL PREFERENCES</div>
+          <h3>General</h3>
+          <p class="setting-help">Manage your greeting and conversation labels. These preferences are saved in this browser.</p>
+        </div>
+        <label class="setting-field" for="display-name">
+          <span>Greeting name</span>
+          <input id="display-name" name="display-name" maxlength="32" autocomplete="nickname"
+            placeholder="Leave blank for a neutral greeting">
+        </label>
+        <label class="setting-field" for="owner-name">
+          <span>Name JARVIS should use</span>
+          <input id="owner-name" name="owner-name" maxlength="60" autocomplete="name" required
+            placeholder="Your preferred name">
+          <span class="setting-help">Used when JARVIS addresses you in chat. Saved in this browser.</span>
+        </label>
+        <label class="setting-field" for="user-message-name">
+          <span>Name shown on your messages</span>
+          <input id="user-message-name" name="user-message-name" maxlength="60"
+            autocomplete="nickname" required>
+          <span class="setting-help">Shown above messages you send in the conversation. Saved in this browser.</span>
+        </label>
+        <p class="settings-note">Your greeting and conversation names are saved in this browser and may be included in chat prompts. The separate personal profile is encrypted on this PC and is not sent to AI providers.</p>
+        <div class="settings-actions">
+          <button id="reset-settings" class="button-secondary" type="button">RESET</button>
+          <button id="save-settings" class="button-primary" type="submit">SAVE SETTINGS</button>
+        </div>
+      </form>
+      </section>
+      <section id="provider-settings-panel" aria-labelledby="settings-provider-button" hidden>
+
+        <div class="settings-pane-card provider-settings-group single-provider-card">
+        <section class="provider-subsection">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">AI PROVIDER // LOCAL-FIRST</div>
+            <h3>Chat Provider</h3>
+            <p class="setting-help">
+              Cloud requests send sanitized current text only; conversation history
+              and audio stay local. API usage may cost money. ChatGPT subscriptions
+              do not include OpenAI API credits. Reset Form restores the active
+              provider and clears unsaved key input; saved credentials remain untouched.
+            </p>
+          </div>
+          <label class="setting-field" for="api-provider-select">
+            <span>Provider for chat</span>
+            <select id="api-provider-select" name="api-provider" disabled>
+              <option value="">Checking providers…</option>
+            </select>
+          </label>
+          <div id="api-provider-credential-fields" hidden>
+            <label class="setting-field" for="api-provider-model">
+              <span>API model ID</span>
+              <input id="api-provider-model" name="api-provider-model"
+                maxlength="128" autocomplete="off" disabled>
+            </label>
+            <label class="setting-field" for="api-provider-key">
+              <span>API key</span>
+              <input id="api-provider-key" name="api-provider-key" type="password"
+                maxlength="512" autocomplete="new-password" disabled>
+              <span class="setting-help">
+                Keys are encrypted on this PC and never saved in browser storage.
+              </span>
+            </label>
+          </div>
+          <p id="api-provider-status" class="setting-help" role="status" aria-live="polite">
+            Provider status is loading.
+          </p>
+          <div class="settings-actions provider-settings-actions">
+            <button id="save-api-provider-key" class="button-secondary" type="button" disabled>
+              SAVE API KEY
+            </button>
+            <button id="remove-api-provider-key" class="button-secondary" type="button" disabled>
+              DELETE API KEY
+            </button>
+            <button id="activate-api-provider" class="button-primary" type="button" disabled>
+              USE SELECTED PROVIDER
+            </button>
+            <button id="reset-api-provider-form" class="button-secondary" type="button">
+              RESET FORM
+            </button>
+          </div>
+        </section>
+        <section class="provider-subsection">
+          <div class="settings-security-heading">
+              <div class="modal-kicker">LOCAL SPEECH // TTS PROVIDER</div>
+              <h3>Voice provider</h3>
+              <p class="setting-help">
+                Choose an installed local voice for English spoken replies.
+                Tamil-script replies continue to use the local Tamil voice.
+              </p>
+          </div>
+          <label class="setting-field" for="voice-model">
+              <span>English voice model</span>
+              <select id="voice-model" name="voice-model" form="settings-form" disabled>
+                <option value="">Checking installed voices…</option>
+              </select>
+          </label>
+          <p id="voice-provider-status" class="setting-help" role="status"
+              aria-live="polite">Checking installed English voices…</p>
+          <div class="settings-actions">
+              <button id="reset-voice-provider" class="button-secondary" type="button">
+                RESET SELECTION
+              </button>
+              <button id="save-voice-provider" class="button-primary" type="button" disabled>
+                SAVE VOICE PROVIDER
+              </button>
+          </div>
+        </section>
+        <section class="provider-subsection">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">LOCAL SPEECH // STT MODEL</div>
+            <h3>User Voice Recognizer</h3>
+            <p class="setting-help">
+              Speech-to-text runs locally with Faster-Whisper and is separate
+              from the chat language model above. Smaller models use less memory
+              and run faster; larger models may be more accurate. Only installed
+              models are listed. English-only decoding is tuned for Indian English;
+              Tamil and Hindi speech are not auto-detected. Selecting a model
+              requires approval and a JARVIS restart; no model files are downloaded.
+            </p>
+          </div>
+          <label class="setting-field" for="speech-recognition-model">
+            <span>Local speech-to-text model</span>
+            <select id="speech-recognition-model" disabled>
+              <option value="">Checking installed models…</option>
+            </select>
+          </label>
+          <p id="speech-recognition-model-status" class="setting-help"
+            role="status" aria-live="polite">Loading installed local models…</p>
+          <div class="settings-actions">
+            <button id="reset-speech-recognition-model" class="button-secondary"
+              type="button">RESET SELECTION</button>
+            <button id="save-speech-recognition-model" class="button-primary"
+              type="button" disabled>REQUEST MODEL CHANGE</button>
+          </div>
+        </section>
+        </div>
+      </section>
+
+      <section id="local-system-settings-panel" aria-labelledby="settings-local-system-button" hidden>
+        <div class="settings-pane-card">
+        <div class="settings-security-heading">
+          <div class="modal-kicker">LOCAL SYSTEM // AUDIO INPUT</div>
+          <h3>Local system settings</h3>
+          <p class="setting-help">Choose the microphone used for local speech recognition. Audio is processed on this PC and is not saved.</p>
+        </div>
+        <div class="settings-pane-card speech-recognition-settings-card">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">LOCAL DESKTOP // WAKE LISTENER</div>
+            <h3>Native recognition language</h3>
+            <p class="setting-help">
+              Browser language selection applies to browser microphone input.
+              Apply the selected language separately to the native desktop
+              wake-word listener; the change requires approval and a restart.
+            </p>
+          </div>
+          <p id="desktop-recognition-language-status" class="setting-help"
+            role="status" aria-live="polite">Checking native speech settings…</p>
+          <div class="settings-actions">
+            <button id="apply-desktop-recognition-language" class="button-primary"
+              type="button" disabled>APPLY TO DESKTOP</button>
+          </div>
+        </div>
+        <div class="setting-field">
+          <label for="microphone-device">Microphone input</label>
+          <select id="microphone-device" name="microphone-device" form="settings-form">
+            <option value="">System default microphone</option>
+          </select>
+          <span id="microphone-device-status" class="setting-help" role="status" aria-live="polite">
+            Use Refresh to allow microphone access and list input devices. Audio is not saved.
+          </span>
+          <button id="refresh-microphones" class="button-secondary" type="button">
+            REFRESH MICROPHONES
+          </button>
+        </div>
+        <div class="settings-actions">
+          <button id="reset-local-system-settings" class="button-secondary" type="button">RESET DEFAULT</button>
+          <button id="save-local-system-settings" class="button-primary" type="submit" form="settings-form" formnovalidate>SAVE SETTINGS</button>
+        </div>
+        </div>
+      </section>
+      <section id="custom-settings-panel" aria-labelledby="settings-custom-button" hidden>
+        <div class="settings-pane-card">
+        <div class="settings-security-heading">
+          <div class="modal-kicker">JARVIS // CUSTOMIZATION</div>
+          <h3>CUSTOM JARVIS</h3>
+          <p class="setting-help">Personalize response language and speech. The English voice provider is configured in AI Provider. Reset fills defaults; Save Settings applies them. Preferences are saved in this browser; microphone audio stays local.</p>
+        </div>
+        <div class="setting-field">
+          <span>User voice recognizer</span>
+          <span id="voice-recognizer-status" class="setting-help" role="status" aria-live="polite">
+            Checking local recognizer…
+          </span>
+          <span class="setting-help">Faster-Whisper transcribes speech locally. Microphone audio is not saved.</span>
+        </div>
+        <label class="setting-field" for="response-language">
+          <span>JARVIS response language</span>
+          <select id="response-language" name="response-language" form="settings-form">
+            <option value="english">English</option>
+            <option value="tamil">Tamil</option>
+            <option value="thanglish">Thanglish (Tamil + English)</option>
+          </select>
+          <span class="setting-help">Applies to JARVIS's typed and spoken chat answers. Thanglish uses Tamil written in Latin letters.</span>
+        </label>
+        <label class="setting-field" for="recognition-language">
+          <span>Voice recognizer language</span>
+          <select id="recognition-language" name="recognition-language" form="settings-form">
+            <option value="en">English (default)</option>
+            <option value="ta">Tamil</option>
+            <option value="hi">Hindi (optional)</option>
+          </select>
+          <span class="setting-help">Choose the spoken input language independently of JARVIS's response language. English, Tamil, and Hindi are supported. Thanglish has no separate recognizer mode; English recognition can accept Latin-script mixed speech.</span>
+        </label>
+        <div class="setting-field">
+          <span>Voice output support</span>
+          <span id="custom-tts-support-status" class="setting-help" role="status" aria-live="polite">
+            Checking local voice models…
+          </span>
+        </div>
+        <div class="setting-field setting-range-field">
+          <div class="setting-range-heading">
+            <label for="speech-speed">Speech speed</label>
+            <output id="speech-speed-value" for="speech-speed">0.85x</output>
+          </div>
+          <input id="speech-speed" class="setting-range" name="speech-speed" type="range"
+            form="settings-form" min="0.75" max="1.25" step="0.05" value="0.85">
+        </div>
+        <div class="setting-field setting-range-field">
+          <div class="setting-range-heading">
+            <label for="speech-clarity">Speech clarity</label>
+            <output id="speech-clarity-value" for="speech-clarity">100%</output>
+          </div>
+          <input id="speech-clarity" class="setting-range" name="speech-clarity" type="range"
+            form="settings-form" min="0" max="1" step="0.05" value="1">
+          <p class="setting-help">Higher clarity reduces vocal variation for more consistent, easier-to-follow speech.</p>
+        </div>
+        <div class="settings-actions">
+          <button id="reset-custom-settings" class="button-secondary" type="button">RESET DEFAULTS</button>
+          <button id="save-custom-settings" class="button-primary" type="submit" form="settings-form" formnovalidate>SAVE SETTINGS</button>
+        </div>
+        <p id="custom-settings-reset-status" class="setting-help" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+      <section id="display-settings-panel" aria-labelledby="settings-display-button" hidden>
+        <div class="settings-pane-card">
+        <div class="settings-security-heading">
+          <div class="modal-kicker">DISPLAY // INTERFACE PREFERENCES</div>
+          <h3>Display</h3>
+          <p class="setting-help">Adjust the appearance, brightness, mini theme, clock format, and conversation display. Reset fills defaults; Save Settings applies them.</p>
+        </div>
+        <label class="setting-field" for="theme-mode">
+          <span>Appearance mode</span>
+          <select id="theme-mode" name="theme-mode" form="settings-form">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="glass">JARVIS blue glass theme</option>
+          </select>
+        </label>
+        <div class="setting-field setting-range-field">
+          <div class="setting-range-heading">
+            <label for="interface-brightness">Interface brightness</label>
+            <output id="interface-brightness-value" for="interface-brightness">100%</output>
+          </div>
+          <input id="interface-brightness" class="setting-range"
+            name="interface-brightness" type="range" form="settings-form"
+            min="60" max="100" step="5" value="100">
+        </div>
+        <div class="setting-field setting-range-field">
+          <div class="setting-range-heading">
+            <label for="interface-font-size">Interface text size</label>
+            <output id="interface-font-size-value" for="interface-font-size">100%</output>
+          </div>
+          <input id="interface-font-size" class="setting-range"
+            name="interface-font-size" type="range" form="settings-form"
+            min="80" max="100" step="5" value="100">
+          <span class="setting-help">Scale the interface for comfortable reading.</span>
+        </div>
+        <div class="speech-recognition-settings-card system-brightness-card">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">WINDOWS SYSTEM // DISPLAY HARDWARE</div>
+            <h3>System brightness</h3>
+            <p class="setting-help">
+              This controls Windows display brightness, separately from the
+              interface slider above. Display support varies; every system
+              change requires your approval.
+            </p>
+          </div>
+          <div class="setting-field setting-range-field">
+            <div class="setting-range-heading">
+              <label for="system-display-brightness">Windows display brightness</label>
+              <output id="system-display-brightness-value"
+                for="system-display-brightness">--%</output>
+            </div>
+            <input id="system-display-brightness" class="setting-range"
+              type="range" min="0" max="100" step="1" value="30" disabled>
+          </div>
+          <p id="system-display-brightness-status" class="setting-help"
+            role="status" aria-live="polite">
+            Check Windows for supported displays to load the current level.
+          </p>
+          <div class="settings-actions">
+            <button id="refresh-system-display-brightness"
+              class="button-secondary" type="button">REFRESH SYSTEM</button>
+            <button id="apply-system-display-brightness"
+              class="button-primary" type="button" disabled>REQUEST CHANGE</button>
+          </div>
+        </div>
+        <label class="setting-field" for="accent-color">
+          <span>Mini theme</span>
+          <select id="accent-color" name="accent-color" form="settings-form">
+            <option value="cyan">Arc cyan (default)</option>
+            <option value="violet">Violet</option>
+            <option value="amber">Amber</option>
+          </select>
+        </label>
+        <label class="setting-field" for="clock-format">
+          <span>Clock format</span>
+          <select id="clock-format" name="clock-format" form="settings-form">
+            <option value="12">12-hour</option>
+            <option value="24">24-hour</option>
+          </select>
+        </label>
+        <div class="setting-toggles">
+          <label><input id="auto-scroll" type="checkbox" form="settings-form"> Keep latest message in view</label>
+        </div>
+        <div class="settings-actions">
+          <button id="reset-display-settings" class="button-secondary" type="button">RESET DEFAULTS</button>
+          <button id="save-display-settings" class="button-primary" type="submit" form="settings-form" formnovalidate>SAVE SETTINGS</button>
+        </div>
+        </div>
+      </section>
+      <section id="profile-settings-panel" aria-labelledby="settings-profile-button" hidden>
+        <div class="settings-pane-card profile-settings-group">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">PERSONAL DETAILS // ENCRYPTED</div>
+            <h3>Personal profile</h3>
+            <p class="setting-help">Saved encrypted on this PC and never added to AI prompts. Reset Form reloads saved details; profile changes require your approval.</p>
+          </div>
+          <label class="setting-field" for="profile-name">
+            <span>Name</span>
+            <input id="profile-name" name="profile-name" maxlength="80" autocomplete="name">
+          </label>
+          <label class="setting-field" for="profile-email">
+            <span>Email address</span>
+            <input id="profile-email" name="profile-email" type="email" maxlength="254" autocomplete="email">
+          </label>
+          <label class="setting-field" for="profile-address">
+            <span>Address</span>
+            <input id="profile-address" name="profile-address" maxlength="300" autocomplete="street-address">
+          </label>
+          <input id="profile-father-name" name="profile-father-name" type="hidden">
+          <p id="personal-profile-status" class="setting-help" role="status" aria-live="polite">Loading encrypted profile…</p>
+          <div class="settings-actions">
+            <button id="reset-personal-profile" class="button-secondary" type="button">RESET FORM</button>
+            <button id="save-personal-profile" class="button-secondary" type="button">SAVE PERSONAL PROFILE</button>
+          </div>
+        </div>
+      </section>
+      <section id="contact-developer-panel"
+        aria-labelledby="settings-contact-developer-button" hidden>
+        <div class="settings-pane-card">
+          <div class="settings-security-heading">
+            <div class="modal-kicker">SUPPORT // DEVELOPER CONTACT</div>
+            <h3>Contact developer</h3>
+            <p class="setting-help">
+              Use Gmail to compose a message directly to the developer, or open
+              the developer website contact page. JARVIS does not send messages automatically.
+            </p>
+          </div>
+          <div class="setting-field">
+            <span>Developer Gmail</span>
+            <a id="developer-gmail-link"
+              class="developer-portfolio-link"
+              href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=delliganesh2562009@gmail.com"
+              target="_blank"
+              rel="noopener noreferrer">Gmail</a>
+            <span class="setting-help">Opens a Gmail compose window addressed to the developer.</span>
+          </div>
+          <div class="setting-field">
+            <span>Developer contact</span>
+            <a id="developer-portfolio-link"
+              class="developer-portfolio-link"
+              href="https://delliganesh-m.github.io/Delliganesh/contact.html"
+              target="_blank"
+              rel="noopener noreferrer">Message with developer in website</a>
+            <span class="setting-help">Opens the developer website contact page in a new tab.</span>
+          </div>
+        </div>
+      </section>
+      <section id="security-settings-panel" aria-labelledby="settings-security-button" hidden>
+        <div class="settings-pane-card">
+        <div class="settings-security-heading">
+          <div class="modal-kicker">SECURITY // PASSWORD MANAGEMENT</div>
+          <h3>Security</h3>
+          <p>Manage your local JARVIS password and protected website password.</p>
+        </div>
+      <form id="password-form" class="password-form">
+        <div class="security-settings">
+          <div class="modal-kicker">LOCAL SECURITY // .ENV</div>
+          <h3>Change local app password</h3>
+          <p class="setting-help">
+            Enter your current password first. Choose a new password with 4–12
+            printable characters. The change takes effect only after you approve it.
+          </p>
+          <label class="setting-field" for="current-session-password">
+            <span>Current password</span>
+            <input id="current-session-password" name="current-session-password"
+              type="password" autocomplete="current-password" minlength="4"
+              maxlength="128" required>
+          </label>
+          <label class="setting-field" for="new-session-password">
+            <span>New password</span>
+            <input id="new-session-password" name="new-session-password" type="password"
+              autocomplete="new-password" minlength="4" maxlength="12" required>
+          </label>
+          <label class="setting-field" for="confirm-session-password">
+            <span>Confirm new password</span>
+            <input id="confirm-session-password" name="confirm-session-password" type="password"
+              autocomplete="new-password" minlength="4" maxlength="12" required>
+          </label>
+          <p id="password-error" class="auth-error" role="status" aria-live="polite"></p>
+          <div class="settings-actions">
+            <button id="generate-session-password" class="button-secondary" type="button">
+              GENERATE
+            </button>
+            <button id="reveal-session-password" class="button-secondary" type="button"
+              aria-pressed="false">SHOW</button>
+            <button id="reset-session-password-form" class="button-secondary" type="button">
+              RESET
+            </button>
+            <button id="request-session-password-change" class="button-primary" type="submit">REQUEST CHANGE</button>
+          </div>
+        </div>
+      </form>
+      <form id="website-password-form" class="password-form" hidden>
+        <div class="security-settings">
+          <div class="modal-kicker">WEBSITE PASSWORD MANAGER // OWNER SITE ACCESS</div>
+          <div class="website-password-manager-heading">
+            <h3>Website password manager</h3>
+            <span id="website-password-manager-status"
+              class="website-password-manager-status"
+              role="status"
+              aria-live="polite">CHECKING CONFIGURATION</span>
+          </div>
+          <p class="setting-help">
+            This control is available when the owner site configuration is
+            loaded. The new password is sent to the protected site only after
+            you approve it. Existing visitor sessions will be invalidated.
+          </p>
+          <label id="current-website-password-field" class="setting-field" for="current-website-password">
+            <span>Current JARVIS password</span>
+            <input id="current-website-password" name="current-website-password"
+              type="password" autocomplete="current-password"
+              minlength="32" maxlength="128"
+              pattern="[A-Za-z0-9_\-]{32,128}" required>
+            <span class="setting-help">Enter the same current local JARVIS password used to unlock this app.</span>
+          </label>
+          <label id="website-reset-code-field" class="setting-field" for="website-reset-code" hidden>
+            <span>One-time reset code</span>
+            <input id="website-reset-code" name="website-reset-code"
+              type="text" autocomplete="one-time-code"
+              minlength="12" maxlength="12"
+              pattern="[A-Za-z0-9_\-]{12}">
+            <span class="setting-help">Enter the code emailed to delliganesh2562009@gmail.com. It expires in 10 minutes.</span>
+          </label>
+          <label class="setting-field" for="new-website-password">
+            <span>New website password</span>
+            <input id="new-website-password" name="new-website-password" type="password"
+              autocomplete="new-password" minlength="16" maxlength="128" required>
+          </label>
+          <label class="setting-field" for="confirm-website-password">
+            <span>Confirm website password</span>
+            <input id="confirm-website-password" name="confirm-website-password" type="password"
+              autocomplete="new-password" minlength="16" maxlength="128" required>
+          </label>
+          <p id="website-password-error" class="auth-error" role="status" aria-live="polite"></p>
+          <div class="settings-actions">
+            <button id="generate-website-password" class="button-secondary" type="button">
+              GENERATE
+            </button>
+            <button id="reveal-website-password" class="button-secondary" type="button"
+              aria-pressed="false">SHOW</button>
+            <button id="reset-website-password-form" class="button-secondary" type="button">
+              RESET
+            </button>
+            <button id="forgot-website-password"
+              class="button-secondary"
+              type="button">FORGOT PASSWORD</button>
+            <button id="request-website-password-change" class="button-primary" type="submit">REQUEST CHANGE</button>
+          </div>
+        </div>
+      </form>
+      <p id="website-password-unavailable" class="settings-note">
+        Website password management is unavailable in this session. Start
+        JARVIS with the owner site configuration to enable it.
+      </p>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog id="update-modal" class="confirmation-modal update-modal" aria-labelledby="update-title">
+      <div class="modal-kicker">PRIVATE WEBSITE // ONE-TIME ACCESS</div>
+      <h2 id="update-title">JARVIS updates</h2>
+      <div id="update-message" class="update-result" data-state="idle" role="status" aria-live="polite">
+        <span class="update-result-icon" aria-hidden="true"></span>
+        <span class="update-result-copy">
+          <strong id="update-result-title">Private website ready</strong>
+          <span id="update-result-detail">Open the protected JARVIS website with a one-time login code.</span>
+        </span>
+      </div>
+      <p class="modal-warning">The one-time code expires in two minutes. Your permanent website password remains unchanged.</p>
+      <label class="setting-field" for="private-site-password">
+        <span>Confirm local JARVIS password</span>
+        <input id="private-site-password" name="private-site-password" type="password"
+          autocomplete="current-password" minlength="32" maxlength="128"
+          pattern="[A-Za-z0-9_\-]{32,128}" required>
+      </label>
+      <p class="setting-help">Used once to authorize this request; it is not saved.</p>
+      <div class="modal-actions">
+        <button id="open-private-site" class="button-primary" type="button">OPEN PRIVATE SITE</button>
+        <button id="close-update" class="button-secondary" type="button">CLOSE</button>
+      </div>
+    </dialog>
+  </body>
+</html>

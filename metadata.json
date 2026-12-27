@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS Voice Command Center",
+  "description": "Local-first voice command center with Google Gemini chat, speech-to-text, expressive text-to-speech, chained voice-to-speech, and real-time Gemini Live voice and translation.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,23 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+data/Owner Secured Memory.enc
+data/api_credentials.enc
+data/.api-credentials-*.tmp
+logs/
+models/
+workspace/
+packaging/site-admin-url.txt
+packaging/site-admin.dpapi

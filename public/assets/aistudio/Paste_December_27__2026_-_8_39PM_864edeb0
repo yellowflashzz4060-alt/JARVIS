@@ -1,0 +1,3967 @@
+"use strict";
+
+const TOKEN_KEY = "jarvis_session_token";
+const PREFERENCES_KEY = "jarvis_interface_preferences";
+const CONVERSATION_SIZE_KEY = "jarvis_conversation_size";
+const DEFAULT_CONVERSATION_RATIO = 0.78;
+const CONVERSATION_RESIZER_TRACK_HEIGHT = 16;
+const IST_TIME_ZONE = "Asia/Kolkata";
+const BROWSER_BRIDGE_CHANNEL = "jarvis-approved-browser-action";
+const BROWSER_BRIDGE_TIMEOUT_MS = 1_000;
+const UPDATE_CHECK_URL = "https://api.github.com/repos/dg-prof/JARVIS-downloads/releases/latest";
+const UPDATE_CHECK_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+const TAMIL_SCRIPT = /[\u0B80-\u0BFF]/u;
+const SPEECH_RECOGNITION_LANGUAGE_NAMES = Object.freeze({
+  en: "English",
+  ta: "Tamil",
+  hi: "Hindi",
+});
+const VOICE_SPEECH_RMS_THRESHOLD = 0.008;
+const VOICE_MIN_SPEECH_FRAMES = 2;
+const VOICE_END_OF_SPEECH_SILENCE_MS = 1200;
+const VOICE_EMPTY_TRANSCRIPT_RETRY_MS = 3000;
+const VOICE_MAX_CAPTURE_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 95_000;
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let wakeWord = "Jarvis";
+let desktopRecognitionLanguage = "";
+let pendingDesktopRecognitionLanguage = "";
+let desktopRecognitionLanguageEnvironmentControlled = false;
+const DEFAULT_PREFERENCES = Object.freeze({
+  displayName: "",
+  ownerName: "Sir",
+  userMessageName: "SYSTEM USER",
+  accent: "cyan",
+  responseLanguage: "english",
+  recognitionLanguage: "en",
+  themeMode: "dark",
+  interfaceBrightness: 100,
+  fontSizePercent: 100,
+  clock24Hour: false,
+  autoScroll: true,
+  speechSpeed: 0.85,
+  speechClarity: 1.0,
+  voiceModel: "indian_english",
+  microphoneDeviceId: "",
+  speechOutputEnabled: true,
+  speechOutputConfigured: false,
+});
+const reactor = document.getElementById("reactor");
+const stateLabel = document.getElementById("state-label");
+const REACTOR_MOTIONS = Object.freeze([
+  "FLOAT",
+  "RADAR",
+  "ORBIT",
+  "VOICE-WAVE",
+  "PENDULUM",
+  "SPIRAL",
+  "HEARTBEAT",
+  "VORTEX",
+  "SCAN",
+  "TILT-WAVE",
+  "BOUNCE",
+  "FLARE",
+]);
+let reactorMotionIndex = 0;
+let previousReactorState = "";
+const transcript = document.getElementById("transcript");
+const homeView = document.getElementById("home-view");
+const conversationResizer = document.getElementById("conversation-resizer");
+const commandForm = document.getElementById("command-form");
+const commandInput = document.getElementById("command");
+const authModal = document.getElementById("auth-modal");
+const authForm = document.getElementById("auth-form");
+const sessionPassword = document.getElementById("session-password");
+const authError = document.getElementById("auth-error");
+const modal = document.getElementById("confirmation-modal");
+const confirmationSummary = document.getElementById("confirmation-summary");
+const settingsModal = document.getElementById("settings-modal");
+const settingsSaveStatus = document.getElementById("settings-save-status");
+const personalProfileStatus = document.getElementById("personal-profile-status");
+const profileNameInput = document.getElementById("profile-name");
+const profileEmailInput = document.getElementById("profile-email");
+const profileAddressInput = document.getElementById("profile-address");
+const profileFatherNameInput = document.getElementById("profile-father-name");
+let personalProfileLoaded = false;
+const summarizeTextForm = document.getElementById("summarize-text-form");
+const summaryTextInput = document.getElementById("summary-text");
+const summaryStatus = document.getElementById("summary-status");
+const summaryOutput = document.getElementById("summary-output");
+const generalSettingsPanel = document.getElementById("general-settings-panel");
+const providerSettingsPanel = document.getElementById("provider-settings-panel");
+const localSystemSettingsPanel = document.getElementById("local-system-settings-panel");
+const customSettingsPanel = document.getElementById("custom-settings-panel");
+const displaySettingsPanel = document.getElementById("display-settings-panel");
+const profileSettingsPanel = document.getElementById("profile-settings-panel");
+const contactDeveloperPanel = document.getElementById("contact-developer-panel");
+const securitySettingsPanel = document.getElementById("security-settings-panel");
+const generalSettingsButton = document.getElementById("settings-general-button");
+const providerSettingsButton = document.getElementById("settings-provider-button");
+const localSystemSettingsButton = document.getElementById("settings-local-system-button");
+const customSettingsButton = document.getElementById("settings-custom-button");
+const displaySettingsButton = document.getElementById("settings-display-button");
+const accentColorSelect = document.getElementById("accent-color");
+const systemDisplayBrightnessInput = document.getElementById(
+  "system-display-brightness",
+);
+const systemDisplayBrightnessValue = document.getElementById(
+  "system-display-brightness-value",
+);
+const systemDisplayBrightnessStatus = document.getElementById(
+  "system-display-brightness-status",
+);
+const refreshSystemDisplayBrightnessButton = document.getElementById(
+  "refresh-system-display-brightness",
+);
+const applySystemDisplayBrightnessButton = document.getElementById(
+  "apply-system-display-brightness",
+);
+let currentSystemBrightnessLevels = null;
+const profileSettingsButton = document.getElementById("settings-profile-button");
+const contactDeveloperButton = document.getElementById(
+  "settings-contact-developer-button",
+);
+const securitySettingsButton = document.getElementById("settings-security-button");
+const passwordForm = document.getElementById("password-form");
+const currentSessionPassword = document.getElementById("current-session-password");
+const newSessionPassword = document.getElementById("new-session-password");
+const confirmSessionPassword = document.getElementById("confirm-session-password");
+const passwordError = document.getElementById("password-error");
+const websitePasswordForm = document.getElementById("website-password-form");
+const currentWebsitePassword = document.getElementById(
+  "current-website-password",
+);
+const newWebsitePassword = document.getElementById("new-website-password");
+const confirmWebsitePassword = document.getElementById("confirm-website-password");
+const websitePasswordError = document.getElementById("website-password-error");
+const currentWebsitePasswordField = document.getElementById(
+  "current-website-password-field",
+);
+const websiteResetCodeField = document.getElementById(
+  "website-reset-code-field",
+);
+const websiteResetCode = document.getElementById("website-reset-code");
+const websitePasswordManagerStatus = document.getElementById(
+  "website-password-manager-status",
+);
+const microphoneDeviceSelect = document.getElementById("microphone-device");
+const microphoneDeviceStatus = document.getElementById("microphone-device-status");
+const voiceModelSelect = document.getElementById("voice-model");
+const voiceProviderStatus = document.getElementById("voice-provider-status");
+const saveVoiceProviderButton = document.getElementById("save-voice-provider");
+const voiceRecognizerStatus = document.getElementById("voice-recognizer-status");
+const desktopRecognitionLanguageStatus = document.getElementById(
+  "desktop-recognition-language-status",
+);
+const applyDesktopRecognitionLanguageButton = document.getElementById(
+  "apply-desktop-recognition-language",
+);
+const speechRecognitionModelSelect = document.getElementById("speech-recognition-model");
+const speechRecognitionModelStatus = document.getElementById(
+  "speech-recognition-model-status",
+);
+const saveSpeechRecognitionModelButton = document.getElementById(
+  "save-speech-recognition-model",
+);
+const resetSpeechRecognitionModelButton = document.getElementById(
+  "reset-speech-recognition-model",
+);
+const apiProviderSelect = document.getElementById("api-provider-select");
+const apiProviderModel = document.getElementById("api-provider-model");
+const apiProviderKey = document.getElementById("api-provider-key");
+const apiProviderCredentialFields = document.getElementById(
+  "api-provider-credential-fields",
+);
+const apiProviderStatus = document.getElementById("api-provider-status");
+const saveApiProviderKeyButton = document.getElementById("save-api-provider-key");
+const removeApiProviderKeyButton = document.getElementById("remove-api-provider-key");
+const activateApiProviderButton = document.getElementById("activate-api-provider");
+const updateButton = document.getElementById("update-button");
+const updateModal = document.getElementById("update-modal");
+const updateMessage = document.getElementById("update-message");
+const updateResultTitle = document.getElementById("update-result-title");
+const updateResultDetail = document.getElementById("update-result-detail");
+const openPrivateSiteButton = document.getElementById("open-private-site");
+const privateSitePassword = document.getElementById("private-site-password");
+let preferences = { ...DEFAULT_PREFERENCES };
+let defaultOwnerName = DEFAULT_PREFERENCES.ownerName;
+let ownerNameCustomized = false;
+let pendingActionId = null;
+let pendingToolName = null;
+let activeSettingsSection = "general";
+let pendingSettingsReturnSection = null;
+let sessionToken = sessionStorage.getItem(TOKEN_KEY);
+let voiceEnabled = false;
+let voiceAvailable = false;
+let tamilVoiceAvailable = false;
+let availableVoiceModels = new Map();
+let defaultVoiceModel = "";
+let availableSpeechRecognitionModels = new Map();
+let configuredSpeechRecognitionModelId = "";
+let pendingSpeechRecognitionModelId = "";
+let speechRecognitionModelEnvironmentControlled = false;
+let speechRecognitionModelsAvailable = false;
+let apiProviders = new Map();
+let activeApiProvider = "configured";
+let voiceStream = null;
+let voiceContext = null;
+let voiceProcessor = null;
+const voiceCaptureWorkletModules = new WeakMap();
+let voiceSource = null;
+let voiceCaptureBusy = false;
+let voiceSessionId = 0;
+let emptyTranscriptNotified = false;
+let waitingForWakeCommand = false;
+let voiceAudio = null;
+let voicePlaybackContext = null;
+let voicePlaybackUserActivated = false;
+let speechPlaybackId = 0;
+let statusUpdateInFlight = null;
+let sendInFlight = false;
+let lastAssistantReply = "";
+let conversationRatio = DEFAULT_CONVERSATION_RATIO;
+let conversationResizePointerId = null;
+let conversationResizeStartY = 0;
+let conversationResizeStartRatio = DEFAULT_CONVERSATION_RATIO;
+let conversationResizeTrackSpace = 0;
+let conversationSizeStorageErrorReported = false;
+let authTokenPromise = null;
+let resolveAuthToken = null;
+let pendingSessionPassword = null;
+function setUpdateMessage(state, title, detail) {
+  updateMessage.dataset.state = state;
+  updateResultTitle.textContent = title;
+  updateResultDetail.textContent = detail;
+}
+
+async function checkForUpdate() {
+  void UPDATE_CHECK_CACHE_MS;
+  void UPDATE_CHECK_URL;
+  setUpdateMessage(
+    "idle",
+    "Private website ready",
+    "Automatic update downloads are disabled by the local-only security policy. Use your existing JARVIS installer or package updater.",
+  );
+}
+
+updateButton.addEventListener("click", () => {
+  updateModal.showModal();
+  void checkForUpdate();
+});
+
+document.getElementById("close-update").addEventListener("click", () => {
+  updateModal.close();
+});
+
+openPrivateSiteButton.addEventListener("click", async () => {
+  let localPassword = privateSitePassword.value.trim();
+  let refocusPassword = false;
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(localPassword)) {
+    setUpdateMessage(
+      "error",
+      "Local password required",
+      "Enter your current local JARVIS password to create one-time access.",
+    );
+    privateSitePassword.focus();
+    return;
+  }
+  openPrivateSiteButton.disabled = true;
+  privateSitePassword.disabled = true;
+  setUpdateMessage(
+    "checking",
+    "Creating one-time access",
+    "Connecting to the protected JARVIS website…",
+  );
+  try {
+    const result = await api("/website/login-code", {
+      method: "POST",
+      body: "{}",
+    }, localPassword);
+    if (
+      typeof result.code !== "string" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(result.code) ||
+      typeof result.website_url !== "string"
+    ) {
+      throw new Error("The local app returned invalid one-time access details.");
+    }
+    const websiteUrl = new URL(result.website_url);
+    if (
+      websiteUrl.protocol !== "https:" ||
+      websiteUrl.username ||
+      websiteUrl.password ||
+      websiteUrl.pathname !== "/" ||
+      websiteUrl.search ||
+      websiteUrl.hash
+    ) {
+      throw new Error("The configured protected website URL is invalid.");
+    }
+    websiteUrl.hash = `jarvis-code=${result.code}`;
+    setUpdateMessage(
+      "checking",
+      "Opening private website",
+      "Redirecting with secure one-time access…",
+    );
+    window.location.assign(websiteUrl.href);
+  } catch (error) {
+    const detail =
+      error instanceof Error && error.message === "Authentication required."
+        ? "The local JARVIS password was not accepted. Check it and try again."
+        : error instanceof Error
+          ? error.message
+          : "An unexpected one-time login error occurred.";
+    setUpdateMessage(
+      "error",
+      "Could not open the private website",
+      detail,
+    );
+    refocusPassword = true;
+  } finally {
+    localPassword = "";
+    privateSitePassword.value = "";
+    privateSitePassword.disabled = false;
+    openPrivateSiteButton.disabled = false;
+    if (refocusPassword) privateSitePassword.focus();
+  }
+});
+
+function setText(id, value) {
+  const element = document.getElementById(id);
+  if (!element) return;
+  const nextValue = String(value);
+  if (element.textContent !== nextValue) element.textContent = nextValue;
+}
+
+function containsTamilScript(text) {
+  return TAMIL_SCRIPT.test(text);
+}
+
+function requestsSpokenReply(message) {
+  return (
+    /^\s*(?:(?:(?:can|could|would)\s+you|please)\s+)?(?:please\s+)?(?:speak|say|read|repeat)\b/i.test(message) ||
+    /\b(?:speak|say|read|repeat|tell|talk|pronounce)\b.*\b(?:aloud|out loud|in (?:a |your )?voice|with (?:your )?voice|verbally|as audio|by voice)\b/i.test(message)
+  );
+}
+
+function isSpokenFollowUp(message) {
+  return /^(?:please\s+)?(?:(?:say|speak|read|repeat|tell)(?:\s+(?:it|that|the previous reply))?\s+)?(?:in (?:a |your )?voice|with (?:your )?voice|aloud|out loud|as audio|verbally|by voice)(?:\s+please)?[.!?]*$/i.test(
+    message.trim(),
+  );
+}
+
+function stripOptionalWakeWord(text) {
+  const normalized = text.trim();
+  const escapedWakeWord = wakeWord.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wakeWordPattern = new RegExp(
+    `^${escapedWakeWord}(?:[,.:;!? ]+|$)`,
+    "iu",
+  );
+  const match = wakeWordPattern.exec(normalized);
+  return match ? normalized.slice(match[0].length).trim() : normalized;
+}
+
+function voiceListeningDescription() {
+  return `Listening locally. Speak naturally; "${wakeWord}" is optional. JARVIS responds after each pause.`;
+}
+
+function microphoneOffDescription() {
+  return `Microphone is off. Spoken replies are ${preferences.speechOutputEnabled ? "on" : "off"}.`;
+}
+
+function updateVoiceControls() {
+  const voiceButton = document.getElementById("voice-button");
+  const state = !voiceAvailable
+    ? "setup"
+    : voiceEnabled
+      ? "on"
+      : "off";
+  voiceButton.disabled = !voiceAvailable;
+  voiceButton.dataset.enabled = String(voiceEnabled);
+  voiceButton.dataset.state = state;
+  voiceButton.title = !voiceAvailable
+    ? "Voice setup required"
+    : voiceEnabled
+      ? "Microphone on"
+      : "Microphone off";
+  voiceButton.setAttribute(
+    "aria-label",
+    !voiceAvailable
+      ? "Local voice models are required"
+      : voiceEnabled
+        ? "Disable voice interaction"
+        : "Enable voice interaction",
+  );
+  setText(
+    "stage-description",
+    !voiceAvailable
+      ? "Install the local Whisper and an English voice model to enable voice."
+      : voiceEnabled
+        ? voiceListeningDescription()
+        : microphoneOffDescription(),
+  );
+}
+
+function toPcmChunk(samples) {
+  const pcm = new Int16Array(samples.length);
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = Math.max(-1, Math.min(1, samples[index]));
+    pcm[index] = sample < 0 ? sample * 32768 : sample * 32767;
+  }
+  return pcm.buffer;
+}
+
+function unlockAudioPlayback() {
+  try {
+    voicePlaybackUserActivated = true;
+    voicePlaybackContext ||= new AudioContext();
+    if (voicePlaybackContext.state === "suspended") {
+      void voicePlaybackContext.resume().catch((error) => {
+        addLine("SYSTEM", `Audio output could not start: ${error.message}`, "system-line");
+      });
+    }
+  } catch (error) {
+    addLine("SYSTEM", `Audio output could not start: ${error.message}`, "system-line");
+  }
+}
+
+document.addEventListener("pointerdown", unlockAudioPlayback, { once: true });
+document.addEventListener("keydown", unlockAudioPlayback, { once: true });
+
+function setState(state) {
+  reactor.dataset.state = state;
+  if (state !== previousReactorState) {
+    reactor.dataset.motion = REACTOR_MOTIONS[reactorMotionIndex];
+    reactorMotionIndex = (reactorMotionIndex + 1) % REACTOR_MOTIONS.length;
+  }
+  previousReactorState = state;
+  reactor.setAttribute("aria-label", `Assistant ${state.toLowerCase()}`);
+  stateLabel.textContent = state;
+  setText("session-state", state === "IDLE" ? "READY" : state);
+}
+
+function setAssistantStatus(online) {
+  const statusElement = document.getElementById("assistant-status");
+  if (!statusElement) return;
+  statusElement.dataset.state = online ? "online" : "offline";
+  statusElement.textContent = `ASSISTANT STATUS : ${online ? "ONLINE" : "OFFLINE"}`;
+  statusElement.style.color = online ? "var(--cyan)" : "#ff9e9e";
+}
+
+function recoverAfterSpeechFailure() {
+  if (voiceEnabled) {
+    setState("LISTENING");
+    window.setTimeout(() => void startVoiceCapture(), 500);
+  } else {
+    setState("IDLE");
+  }
+}
+
+async function createVoiceCaptureProcessor(context) {
+  if (!context.audioWorklet || typeof context.createBufferSource !== "function") {
+    throw new Error("This browser does not support local audio worklets.");
+  }
+  let workletModule = voiceCaptureWorkletModules.get(context);
+  if (!workletModule) {
+    workletModule = context.audioWorklet.addModule("/voice-capture-worklet.js");
+    voiceCaptureWorkletModules.set(context, workletModule);
+  }
+  try {
+    await workletModule;
+  } catch (error) {
+    voiceCaptureWorkletModules.delete(context);
+    throw error;
+  }
+  return new AudioWorkletNode(context, "jarvis-capture");
+}
+
+function obtainToken(errorMessage = "") {
+  if (sessionToken) return Promise.resolve(true);
+  if (authTokenPromise) return authTokenPromise;
+
+  authError.textContent = errorMessage;
+  sessionPassword.value = "";
+  authTokenPromise = new Promise((resolve) => {
+    resolveAuthToken = resolve;
+  });
+  authModal.showModal();
+  sessionPassword.focus();
+  return authTokenPromise;
+}
+
+function finishAuthTokenPrompt(accepted) {
+  const resolve = resolveAuthToken;
+  resolveAuthToken = null;
+  authTokenPromise = null;
+  if (authModal.open) authModal.close();
+  if (resolve) resolve(accepted);
+}
+
+async function authenticatedFetch(path, options = {}, tokenOverride) {
+  const useTokenOverride = tokenOverride !== undefined;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const errorMessage = attempt === 0 ? "" : "Password rejected. Try again.";
+    if (!useTokenOverride && !(await obtainToken(errorMessage))) {
+      throw new Error("A local session password is required.");
+    }
+    const token = useTokenOverride ? tokenOverride : sessionToken;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS,
+    );
+    let response;
+    try {
+      response = await fetch(path, {
+        ...options,
+        credentials: "omit",
+        signal: controller.signal,
+        headers: {
+          ...(options.headers || {}),
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch (error) {
+      if (error.name === "AbortError") {
+        throw new Error(
+          "The local request timed out. Check that JARVIS and Ollama are running.",
+        );
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+    if (response.status !== 401) return response;
+    if (useTokenOverride) return response;
+
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionToken = null;
+    if (attempt === 1) {
+      throw new Error("Local password rejected. Check JARVIS_SESSION_TOKEN in .env.");
+    }
+  }
+  throw new Error("The authenticated request could not be completed.");
+}
+
+authForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sessionToken = sessionPassword.value;
+  if (!sessionToken) return;
+  sessionStorage.setItem(TOKEN_KEY, sessionToken);
+  sessionPassword.value = "";
+  finishAuthTokenPrompt(true);
+});
+
+document.getElementById("cancel-auth").addEventListener("click", () => {
+  document.getElementById("connection-label").textContent = "PASSWORD REQUIRED";
+  finishAuthTokenPrompt(false);
+});
+
+async function api(path, options = {}, tokenOverride) {
+  const response = await authenticatedFetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  }, tokenOverride);
+  if (!response.ok) {
+    let detail = `Local request failed (${response.status}).`;
+    try {
+      const body = await response.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      throw new Error(detail);
+    }
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+function addLine(speaker, text, className, systemTone = "error") {
+  if (
+    speaker === "JARVIS" &&
+    className !== "system-message" &&
+    className !== "thinking-message"
+  ) {
+    lastAssistantReply = String(text);
+  }
+  const line = document.createElement("div");
+  line.className = `message ${className || ""}`;
+  if (speaker === "SYSTEM" && className === "system-line") {
+    line.dataset.tone = systemTone;
+  }
+  const content = document.createElement("div");
+  const label = document.createElement("small");
+  label.textContent =
+    speaker === "YOU"
+      ? preferences.userMessageName
+      : speaker === "JARVIS"
+        ? "JARVI"
+        : speaker;
+  const body = document.createElement("p");
+  if (className === "thinking-message") {
+    body.textContent = "Thinking";
+    const dots = document.createElement("span");
+    dots.className = "thinking-dots";
+    dots.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 3; index += 1) {
+      dots.appendChild(document.createElement("span"));
+    }
+    body.appendChild(dots);
+  } else {
+    body.textContent = text;
+  }
+  if (className === "speaker-assistant") {
+    body.className = "message-assistant-bubble";
+  } else if (speaker === "SYSTEM" && className === "system-line") {
+    body.className = "message-system-bubble";
+  }
+  const avatar = document.createElement("span");
+  avatar.className = "message-avatar";
+  if (speaker === "SYSTEM") {
+    avatar.classList.add("system-message-avatar");
+    avatar.textContent = "◫";
+  } else if (speaker === "YOU") {
+    avatar.textContent = "⚙";
+  } else {
+    const icon = document.createElement("img");
+    icon.className = "message-reactor-icon";
+    icon.src = "/icon.svg?v=3";
+    icon.alt = "";
+    avatar.append(icon);
+  }
+  avatar.setAttribute("aria-hidden", "true");
+  const speakerHeader = document.createElement("div");
+  speakerHeader.className = "message-speaker";
+  if (speaker === "JARVIS") {
+    label.setAttribute("aria-hidden", "true");
+    speakerHeader.setAttribute("role", "group");
+    speakerHeader.setAttribute("aria-label", "JARVIS");
+    speakerHeader.append(label, avatar);
+  } else if (speaker === "YOU") {
+    speakerHeader.append(label, avatar);
+  } else {
+    speakerHeader.append(avatar, label);
+  }
+  content.appendChild(speakerHeader);
+  if (speaker === "YOU") {
+    const bubble = document.createElement("div");
+    bubble.className = "message-user-bubble";
+    bubble.append(body);
+    content.appendChild(bubble);
+  } else {
+    content.appendChild(body);
+  }
+  line.appendChild(content);
+  transcript.appendChild(line);
+  if (preferences.autoScroll) transcript.scrollTop = transcript.scrollHeight;
+  return line;
+}
+
+function conversationTrackSpace() {
+  const styles = getComputedStyle(homeView);
+  const verticalPadding =
+    Number.parseFloat(styles.paddingTop) + Number.parseFloat(styles.paddingBottom);
+  const rowGap = Number.parseFloat(styles.rowGap) || 0;
+  return Math.max(
+    0,
+    homeView.clientHeight -
+      verticalPadding -
+      rowGap * 2 -
+      CONVERSATION_RESIZER_TRACK_HEIGHT,
+  );
+}
+
+function conversationRatioBounds(trackSpace = conversationTrackSpace()) {
+  const styles = getComputedStyle(homeView);
+  const configuredHeroMin =
+    Number.parseFloat(styles.getPropertyValue("--hero-min")) || 0;
+  const heroMin = Math.max(configuredHeroMin, 112);
+  const conversationMin =
+    Number.parseFloat(styles.getPropertyValue("--conversation-min")) || 0;
+  if (trackSpace < heroMin + conversationMin || trackSpace <= 0) {
+    return { min: 0.35, max: 0.65 };
+  }
+  return {
+    min: conversationMin / trackSpace,
+    max: 1 - heroMin / trackSpace,
+  };
+}
+
+function applyReactorScale() {
+  const stage = document.querySelector(".assistant-stage");
+  const reactor = document.querySelector(".stage-grid > .reactor");
+  if (!stage || !reactor) return;
+  const availableHeight = stage.clientHeight;
+  const availableWidth = stage.clientWidth;
+  stage.dataset.density =
+    availableHeight < 180
+      ? "compact"
+      : availableHeight < 240
+        ? "medium"
+        : "regular";
+  const size = Math.max(
+    88,
+    Math.min(
+      232,
+      availableHeight - 24,
+      availableWidth * 0.28,
+    ),
+  );
+  reactor.style.setProperty("--reactor-size", `${Math.round(size)}px`);
+  reactor.style.width = `${Math.round(size)}px`;
+  reactor.style.height = `${Math.round(size)}px`;
+}
+
+let reactorScaleFrame = 0;
+function scheduleReactorScale() {
+  if (reactorScaleFrame) return;
+  reactorScaleFrame = window.requestAnimationFrame(() => {
+    reactorScaleFrame = 0;
+    applyReactorScale();
+  });
+}
+
+function setConversationRatio(ratio) {
+  const bounds = conversationRatioBounds();
+  conversationRatio = Math.max(bounds.min, Math.min(bounds.max, ratio));
+  const trackSpace = conversationTrackSpace();
+  const heroHeight = Math.max(
+    0,
+    trackSpace * (1 - conversationRatio),
+  );
+  const conversationHeight = Math.max(
+    0,
+    trackSpace * conversationRatio,
+  );
+  homeView.style.gridTemplateRows =
+    `${heroHeight}px 16px ${conversationHeight}px`;
+  conversationResizer.setAttribute("aria-valuemin", String(Math.round(bounds.min * 100)));
+  conversationResizer.setAttribute("aria-valuemax", String(Math.round(bounds.max * 100)));
+  conversationResizer.setAttribute("aria-valuenow", String(Math.round(conversationRatio * 100)));
+  conversationResizer.setAttribute(
+    "aria-valuetext",
+    `Conversation panel height ${Math.round(conversationRatio * 100)} percent of the workspace`,
+  );
+  scheduleReactorScale();
+}
+
+function persistConversationRatio() {
+  try {
+    localStorage.setItem(CONVERSATION_SIZE_KEY, String(conversationRatio));
+  } catch (error) {
+    if (conversationSizeStorageErrorReported) return;
+    conversationSizeStorageErrorReported = true;
+    addLine(
+      "SYSTEM",
+      `Conversation height could not be saved: ${error.message}`,
+      "system-line",
+    );
+  }
+}
+
+function restoreConversationRatio() {
+  setConversationRatio(DEFAULT_CONVERSATION_RATIO);
+  try {
+    const savedRatio = localStorage.getItem(CONVERSATION_SIZE_KEY);
+    if (savedRatio === null) return;
+    const ratio = Number(savedRatio);
+    // Upgrade the previous default while retaining custom divider positions.
+    if (ratio === 0.64) {
+      setConversationRatio(DEFAULT_CONVERSATION_RATIO);
+      persistConversationRatio();
+      return;
+    }
+    if (!Number.isFinite(ratio) || ratio < 0.35 || ratio > 0.8) {
+      addLine(
+        "SYSTEM",
+        "Saved conversation height is invalid; the default layout was restored.",
+        "system-line",
+        "processing",
+      );
+      return;
+    }
+    setConversationRatio(ratio);
+  } catch (error) {
+    addLine(
+      "SYSTEM",
+      `Conversation height could not be restored: ${error.message}`,
+      "system-line",
+    );
+  }
+}
+
+function saveConversationRatioFromKey(event) {
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    const step = event.shiftKey ? 0.08 : 0.04;
+    setConversationRatio(
+      conversationRatio + (event.key === "ArrowUp" ? step : -step),
+    );
+  } else if (event.key === "Home") {
+    setConversationRatio(conversationRatioBounds().min);
+  } else if (event.key === "End") {
+    setConversationRatio(conversationRatioBounds().max);
+  } else {
+    return;
+  }
+  event.preventDefault();
+  persistConversationRatio();
+}
+
+conversationResizer.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 && event.pointerType === "mouse") return;
+  event.preventDefault();
+  conversationResizePointerId = event.pointerId;
+  conversationResizeStartY = event.clientY;
+  conversationResizeStartRatio = conversationRatio;
+  conversationResizeTrackSpace = conversationTrackSpace();
+  conversationResizer.setPointerCapture(event.pointerId);
+  document.body.dataset.conversationResizing = "true";
+});
+
+conversationResizer.addEventListener("pointermove", (event) => {
+  if (event.pointerId !== conversationResizePointerId) return;
+  const delta = (conversationResizeStartY - event.clientY) /
+    Math.max(1, conversationResizeTrackSpace);
+  setConversationRatio(conversationResizeStartRatio + delta);
+});
+
+function finishConversationResize(event) {
+  if (event.pointerId !== conversationResizePointerId) return;
+  conversationResizePointerId = null;
+  delete document.body.dataset.conversationResizing;
+  if (conversationResizer.hasPointerCapture(event.pointerId)) {
+    conversationResizer.releasePointerCapture(event.pointerId);
+  }
+  persistConversationRatio();
+}
+
+conversationResizer.addEventListener("pointerup", finishConversationResize);
+conversationResizer.addEventListener("pointercancel", finishConversationResize);
+conversationResizer.addEventListener("keydown", saveConversationRatioFromKey);
+conversationResizer.addEventListener("dblclick", () => {
+  setConversationRatio(DEFAULT_CONVERSATION_RATIO);
+  persistConversationRatio();
+});
+window.addEventListener("resize", () => setConversationRatio(conversationRatio));
+restoreConversationRatio();
+
+function applyPreferences() {
+  previewMiniTheme(preferences.accent);
+  document.documentElement.dataset.theme = preferences.themeMode;
+  document.documentElement.style.setProperty(
+    "--interface-brightness",
+    String(preferences.interfaceBrightness / 100),
+  );
+  document.documentElement.style.setProperty(
+    "--interface-font-scale",
+    String(preferences.fontSizePercent / 100),
+  );
+  document.querySelectorAll(".speaker-user small").forEach((label) => {
+    label.textContent = preferences.userMessageName;
+  });
+  updateSpeechOutputControl();
+  const greeting = document.querySelector(".stage-copy h1");
+  if (greeting) greeting.textContent = preferences.displayName
+    ? `Voice link ready, ${preferences.displayName}.`
+    : "Voice link ready.";
+  updateClock();
+}
+
+function loadPreferences() {
+  try {
+    const stored = localStorage.getItem(PREFERENCES_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        typeof parsed.displayName !== "string" ||
+        parsed.displayName.length > 32 ||
+        !["cyan", "violet", "amber"].includes(parsed.accent) ||
+        (parsed.themeMode !== undefined &&
+          !["dark", "light", "glass"].includes(parsed.themeMode)) ||
+        (parsed.interfaceBrightness !== undefined &&
+          (!Number.isInteger(parsed.interfaceBrightness) ||
+            parsed.interfaceBrightness < 60 ||
+            parsed.interfaceBrightness > 120 ||
+            (parsed.interfaceBrightness - 60) % 5 !== 0)) ||
+        typeof parsed.clock24Hour !== "boolean" ||
+        typeof parsed.autoScroll !== "boolean"
+      ) {
+        throw new Error("Saved interface preferences are invalid.");
+      }
+      delete parsed.compactLayout;
+      delete parsed.browserWakeListenerEnabled;
+      const speechSpeed = parsed.speechSpeed === undefined
+        ? DEFAULT_PREFERENCES.speechSpeed
+        : parsed.speechSpeed;
+      const speechClarity = parsed.speechClarity === undefined
+        ? DEFAULT_PREFERENCES.speechClarity
+        : parsed.speechClarity;
+      const microphoneDeviceId = parsed.microphoneDeviceId === undefined
+        ? DEFAULT_PREFERENCES.microphoneDeviceId
+        : parsed.microphoneDeviceId;
+      const responseLanguage = parsed.responseLanguage === undefined
+        ? DEFAULT_PREFERENCES.responseLanguage
+        : parsed.responseLanguage;
+      const recognitionLanguage = parsed.recognitionLanguage === undefined
+        ? DEFAULT_PREFERENCES.recognitionLanguage
+        : parsed.recognitionLanguage;
+      const themeMode = parsed.themeMode === undefined
+        ? DEFAULT_PREFERENCES.themeMode
+        : parsed.themeMode;
+      const interfaceBrightness = Math.min(
+        parsed.interfaceBrightness === undefined
+          ? DEFAULT_PREFERENCES.interfaceBrightness
+          : parsed.interfaceBrightness,
+        100,
+      );
+      const fontSizePercent = parsed.fontSizePercent === undefined
+        ? DEFAULT_PREFERENCES.fontSizePercent
+        : typeof parsed.fontSizePercent === "number"
+          ? Math.min(parsed.fontSizePercent, 100)
+          : parsed.fontSizePercent;
+      const ownerName = parsed.ownerName === undefined
+        ? DEFAULT_PREFERENCES.ownerName
+        : parsed.ownerName;
+      const userMessageName = parsed.userMessageName === undefined
+        ? DEFAULT_PREFERENCES.userMessageName
+        : parsed.userMessageName;
+      const speechOutputConfigured = parsed.speechOutputConfigured === undefined
+        ? DEFAULT_PREFERENCES.speechOutputConfigured
+        : parsed.speechOutputConfigured;
+      const storedSpeechOutputEnabled = parsed.speechOutputEnabled === undefined
+        ? DEFAULT_PREFERENCES.speechOutputEnabled
+        : parsed.speechOutputEnabled;
+      const speechOutputEnabled = speechOutputConfigured
+        ? storedSpeechOutputEnabled
+        : DEFAULT_PREFERENCES.speechOutputEnabled;
+      const voiceModel = parsed.voiceModel === undefined
+        ? DEFAULT_PREFERENCES.voiceModel
+        : parsed.voiceModel;
+      if (
+        typeof speechSpeed !== "number" ||
+        !Number.isFinite(speechSpeed) ||
+        speechSpeed < 0.75 ||
+        speechSpeed > 1.25 ||
+        typeof speechClarity !== "number" ||
+        !Number.isFinite(speechClarity) ||
+        speechClarity < 0 ||
+        speechClarity > 1 ||
+        typeof microphoneDeviceId !== "string" ||
+        microphoneDeviceId.length > 512 ||
+        !["english", "tamil", "thanglish"].includes(responseLanguage) ||
+        !["en", "ta", "hi"].includes(recognitionLanguage) ||
+        !["dark", "light", "glass"].includes(themeMode) ||
+        !Number.isInteger(interfaceBrightness) ||
+        interfaceBrightness < 60 ||
+        interfaceBrightness > 100 ||
+        (interfaceBrightness - 60) % 5 !== 0 ||
+        !Number.isInteger(fontSizePercent) ||
+        fontSizePercent < 80 ||
+        fontSizePercent > 100 ||
+        (fontSizePercent - 80) % 5 !== 0 ||
+        typeof speechOutputEnabled !== "boolean" ||
+        typeof storedSpeechOutputEnabled !== "boolean" ||
+        typeof speechOutputConfigured !== "boolean" ||
+        (speechOutputConfigured && typeof parsed.speechOutputEnabled !== "boolean") ||
+        !["indian_english", "us_english"].includes(voiceModel) ||
+        typeof ownerName !== "string" ||
+        !ownerName.trim() ||
+        ownerName.length > 60 ||
+        /[\u0000-\u001f\u007f]/u.test(ownerName) ||
+        typeof userMessageName !== "string" ||
+        !userMessageName.trim() ||
+        userMessageName.length > 60 ||
+        /[\u0000-\u001f\u007f]/u.test(userMessageName)
+      ) {
+        throw new Error("Saved interface preferences are invalid.");
+      }
+      preferences = {
+        ...DEFAULT_PREFERENCES,
+        ...parsed,
+        speechSpeed,
+        speechClarity,
+        microphoneDeviceId,
+        speechOutputEnabled,
+        speechOutputConfigured,
+        voiceModel,
+        responseLanguage,
+        recognitionLanguage,
+        themeMode,
+        interfaceBrightness,
+        fontSizePercent,
+        ownerName: ownerName.trim(),
+        userMessageName: userMessageName.trim(),
+      };
+      ownerNameCustomized = parsed.ownerName !== undefined;
+    }
+  } catch (error) {
+    ownerNameCustomized = false;
+    addLine("SYSTEM", `Interface preferences could not be loaded: ${error.message}`, "system-line");
+  }
+  applyPreferences();
+}
+
+function showSettingsSection(section) {
+  activeSettingsSection = section;
+  const generalSelected = section === "general";
+  const providerSelected = section === "provider";
+  const localSystemSelected = section === "local-system";
+  const customSelected = section === "custom";
+  const displaySelected = section === "display";
+  const profileSelected = section === "profile";
+  const contactDeveloperSelected = section === "contact-developer";
+  const securitySelected = section === "security";
+  generalSettingsPanel.hidden = !generalSelected;
+  providerSettingsPanel.hidden = !providerSelected;
+  localSystemSettingsPanel.hidden = !localSystemSelected;
+  customSettingsPanel.hidden = !customSelected;
+  displaySettingsPanel.hidden = !displaySelected;
+  profileSettingsPanel.hidden = !profileSelected;
+  contactDeveloperPanel.hidden = !contactDeveloperSelected;
+  securitySettingsPanel.hidden = !securitySelected;
+  generalSettingsButton.setAttribute("aria-pressed", String(generalSelected));
+  providerSettingsButton.setAttribute("aria-pressed", String(providerSelected));
+  localSystemSettingsButton.setAttribute("aria-pressed", String(localSystemSelected));
+  customSettingsButton.setAttribute("aria-pressed", String(customSelected));
+  displaySettingsButton.setAttribute("aria-pressed", String(displaySelected));
+  profileSettingsButton.setAttribute("aria-pressed", String(profileSelected));
+  contactDeveloperButton.setAttribute(
+    "aria-pressed",
+    String(contactDeveloperSelected),
+  );
+  securitySettingsButton.setAttribute("aria-pressed", String(securitySelected));
+}
+
+function closeSettingsForConfirmation() {
+  if (!settingsModal.open) return;
+  pendingSettingsReturnSection = activeSettingsSection;
+  settingsModal.close();
+}
+
+function restoreSettingsAfterConfirmation() {
+  if (pendingSettingsReturnSection === null) return;
+  const section = pendingSettingsReturnSection;
+  pendingSettingsReturnSection = null;
+  if (!settingsModal.open) settingsModal.showModal();
+  showSettingsSection(section);
+}
+
+function syncSettingsFields() {
+  document.getElementById("display-name").value = preferences.displayName;
+  document.getElementById("owner-name").value = preferences.ownerName;
+  document.getElementById("user-message-name").value = preferences.userMessageName;
+  accentColorSelect.value = preferences.accent;
+  document.getElementById("response-language").value = preferences.responseLanguage;
+  document.getElementById("recognition-language").value =
+    preferences.recognitionLanguage;
+  updateDesktopRecognitionLanguageStatus(
+    desktopRecognitionLanguage,
+    pendingDesktopRecognitionLanguage,
+    desktopRecognitionLanguageEnvironmentControlled,
+  );
+  document.getElementById("theme-mode").value = preferences.themeMode;
+  document.getElementById("interface-brightness").value =
+    String(preferences.interfaceBrightness);
+  updateBrightnessLabel();
+  document.getElementById("interface-font-size").value =
+    String(preferences.fontSizePercent);
+  updateFontSizeLabel();
+  document.getElementById("clock-format").value =
+    preferences.clock24Hour ? "24" : "12";
+  document.getElementById("auto-scroll").checked = preferences.autoScroll;
+  document.getElementById("speech-speed").value = String(preferences.speechSpeed);
+  document.getElementById("speech-clarity").value = String(preferences.speechClarity);
+  voiceModelSelect.value = preferences.voiceModel;
+  updateApiProviderControls();
+  resetSpeechRecognitionModelSelection();
+  microphoneDeviceSelect.replaceChildren();
+  const defaultMicrophoneOption = document.createElement("option");
+  defaultMicrophoneOption.value = "";
+  defaultMicrophoneOption.textContent = "System default microphone";
+  microphoneDeviceSelect.append(defaultMicrophoneOption);
+  if (preferences.microphoneDeviceId) {
+    const savedMicrophoneOption = document.createElement("option");
+    savedMicrophoneOption.value = preferences.microphoneDeviceId;
+    savedMicrophoneOption.textContent = "Saved microphone";
+    microphoneDeviceSelect.append(savedMicrophoneOption);
+    microphoneDeviceSelect.value = preferences.microphoneDeviceId;
+  } else {
+    microphoneDeviceSelect.value = "";
+  }
+  updateSpeechSettingLabels();
+}
+
+function openSettings() {
+  resetPasswordForm();
+  resetWebsitePasswordForm();
+  const resetStatus = document.getElementById("custom-settings-reset-status");
+  if (resetStatus) resetStatus.textContent = "";
+  showSettingsSection("general");
+  syncSettingsFields();
+  if (!settingsModal.open) {
+    settingsModal.showModal();
+  }
+  void loadPersonalProfile();
+  void refreshMicrophoneDevices();
+}
+
+async function loadPersonalProfile() {
+  personalProfileLoaded = false;
+  document.getElementById("save-personal-profile").disabled = true;
+  personalProfileStatus.textContent = "Loading encrypted profile…";
+  try {
+    const profile = await api("/profile");
+    profileNameInput.value = profile.name;
+    profileEmailInput.value = profile.email;
+    profileAddressInput.value = profile.address || "";
+    profileFatherNameInput.value = profile.father_name;
+    personalProfileLoaded = true;
+    document.getElementById("save-personal-profile").disabled = false;
+    personalProfileStatus.textContent = "Profile is encrypted on this PC.";
+  } catch (error) {
+    personalProfileLoaded = false;
+    personalProfileStatus.textContent = "Profile could not be loaded.";
+    addLine("SYSTEM", error.message, "system-line");
+  }
+}
+
+function updateVoiceModelChoices(models, defaultModel) {
+  availableVoiceModels = new Map();
+  if (Array.isArray(models)) {
+    for (const model of models) {
+      if (
+        model &&
+        typeof model.id === "string" &&
+        ["indian_english", "us_english"].includes(model.id) &&
+        typeof model.name === "string" &&
+        model.name.length <= 80
+      ) {
+        availableVoiceModels.set(model.id, model.name);
+      }
+    }
+  }
+  defaultVoiceModel = availableVoiceModels.has(defaultModel)
+    ? defaultModel
+    : availableVoiceModels.keys().next().value || "";
+  voiceModelSelect.replaceChildren();
+  for (const [modelId, modelName] of availableVoiceModels) {
+    const option = document.createElement("option");
+    option.value = modelId;
+    option.textContent = modelName;
+    voiceModelSelect.append(option);
+  }
+  voiceModelSelect.disabled = availableVoiceModels.size === 0;
+  saveVoiceProviderButton.disabled = availableVoiceModels.size === 0;
+  if (availableVoiceModels.size === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No English voice models installed";
+    voiceModelSelect.append(option);
+    voiceProviderStatus.textContent = "No installed English voice models are available.";
+    return;
+  }
+  const selectedModel = availableVoiceModels.has(preferences.voiceModel)
+    ? preferences.voiceModel
+    : defaultVoiceModel;
+  voiceModelSelect.value = selectedModel;
+  preferences = { ...preferences, voiceModel: selectedModel };
+  voiceProviderStatus.textContent =
+    `Current English voice: ${availableVoiceModels.get(selectedModel)}.`;
+}
+
+function updateSpeechRecognitionModelChoices(
+  models,
+  currentModelId,
+  pendingModelId,
+  environmentControlled,
+) {
+  const previousSelection = speechRecognitionModelSelect.value;
+  const modelIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+  availableSpeechRecognitionModels = new Map();
+  speechRecognitionModelsAvailable = Array.isArray(models);
+  configuredSpeechRecognitionModelId =
+    typeof currentModelId === "string" && modelIdPattern.test(currentModelId)
+      ? currentModelId
+      : "";
+  pendingSpeechRecognitionModelId =
+    typeof pendingModelId === "string" && modelIdPattern.test(pendingModelId)
+      ? pendingModelId
+      : "";
+  speechRecognitionModelEnvironmentControlled = environmentControlled === true;
+
+  if (speechRecognitionModelsAvailable) {
+    for (const model of models) {
+      if (
+        model &&
+        typeof model.id === "string" &&
+        modelIdPattern.test(model.id) &&
+        typeof model.name === "string" &&
+        model.name.length <= 120 &&
+        typeof model.profile === "string" &&
+        model.profile.length <= 160 &&
+        !availableSpeechRecognitionModels.has(model.id)
+      ) {
+        availableSpeechRecognitionModels.set(model.id, {
+          name: model.name,
+          profile: model.profile,
+        });
+      }
+    }
+  }
+
+  speechRecognitionModelSelect.replaceChildren();
+  for (const [modelId, model] of availableSpeechRecognitionModels) {
+    const option = document.createElement("option");
+    option.value = modelId;
+    option.textContent = `${model.name} — ${model.profile}`;
+    speechRecognitionModelSelect.append(option);
+  }
+  if (
+    configuredSpeechRecognitionModelId &&
+    !availableSpeechRecognitionModels.has(configuredSpeechRecognitionModelId)
+  ) {
+    const option = document.createElement("option");
+    option.value = configuredSpeechRecognitionModelId;
+    option.textContent = `Current: ${configuredSpeechRecognitionModelId} (not detected)`;
+    option.disabled = true;
+    speechRecognitionModelSelect.append(option);
+  }
+  if (
+    pendingSpeechRecognitionModelId &&
+    pendingSpeechRecognitionModelId !== configuredSpeechRecognitionModelId &&
+    !availableSpeechRecognitionModels.has(pendingSpeechRecognitionModelId)
+  ) {
+    const option = document.createElement("option");
+    option.value = pendingSpeechRecognitionModelId;
+    option.textContent = `Saved: ${pendingSpeechRecognitionModelId} (not detected)`;
+    option.disabled = true;
+    speechRecognitionModelSelect.append(option);
+  }
+  if (availableSpeechRecognitionModels.size === 0 &&
+      !configuredSpeechRecognitionModelId) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No installed local models found";
+    option.disabled = true;
+    speechRecognitionModelSelect.append(option);
+  }
+
+  const savedModelId =
+    pendingSpeechRecognitionModelId || configuredSpeechRecognitionModelId;
+  const selectedId = availableSpeechRecognitionModels.has(previousSelection)
+    ? previousSelection
+    : savedModelId;
+  if ([...speechRecognitionModelSelect.options].some(
+    (option) => option.value === selectedId
+  )) {
+    speechRecognitionModelSelect.value = selectedId;
+  }
+  speechRecognitionModelSelect.disabled =
+    speechRecognitionModelEnvironmentControlled ||
+    availableSpeechRecognitionModels.size === 0;
+  resetSpeechRecognitionModelButton.disabled = !savedModelId;
+  updateSpeechRecognitionModelControls();
+}
+
+function updateSpeechRecognitionModelControls() {
+  const selectedId = speechRecognitionModelSelect.value;
+  const selectedModel = availableSpeechRecognitionModels.get(selectedId);
+  const savedModelId =
+    pendingSpeechRecognitionModelId || configuredSpeechRecognitionModelId;
+  saveSpeechRecognitionModelButton.disabled =
+    speechRecognitionModelEnvironmentControlled ||
+    !selectedModel ||
+    selectedId === savedModelId;
+
+  if (speechRecognitionModelEnvironmentControlled) {
+    speechRecognitionModelStatus.textContent =
+      "Model selection is managed by JARVIS_WHISPER_MODEL_PATH in the environment.";
+  } else if (!speechRecognitionModelsAvailable) {
+    speechRecognitionModelStatus.textContent =
+      "Speech model settings are unavailable. Restart JARVIS to load them.";
+  } else if (availableSpeechRecognitionModels.size === 0) {
+    speechRecognitionModelStatus.textContent =
+      "No installed local Faster-Whisper models were found. Model downloads are not offered here.";
+  } else if (pendingSpeechRecognitionModelId &&
+      selectedId === pendingSpeechRecognitionModelId) {
+    speechRecognitionModelStatus.textContent =
+      `${selectedModel?.name || "The selected model"} is saved for speech recognition. Restart JARVIS to apply it.`;
+  } else if (selectedModel && selectedId === configuredSpeechRecognitionModelId) {
+    speechRecognitionModelStatus.textContent =
+      `${selectedModel.name} is active for speech-to-text. The chat language model is unchanged.`;
+  } else if (selectedModel) {
+    speechRecognitionModelStatus.textContent =
+      `${selectedModel.name} selected — ${selectedModel.profile}. Request approval to save it; JARVIS must restart to apply the change.`;
+  } else {
+    speechRecognitionModelStatus.textContent =
+      "Select an installed local speech-to-text model.";
+  }
+}
+
+function updateDesktopRecognitionLanguageStatus(
+  activeLanguage,
+  pendingLanguage,
+  environmentControlled,
+) {
+  desktopRecognitionLanguage = activeLanguage;
+  pendingDesktopRecognitionLanguage = pendingLanguage || "";
+  desktopRecognitionLanguageEnvironmentControlled = environmentControlled === true;
+  const activeName = SPEECH_RECOGNITION_LANGUAGE_NAMES[activeLanguage];
+  const pendingName = SPEECH_RECOGNITION_LANGUAGE_NAMES[pendingLanguage];
+  if (environmentControlled === true) {
+    desktopRecognitionLanguageStatus.textContent =
+      "Native recognition language is managed by JARVIS_WHISPER_LANGUAGE in the environment.";
+    applyDesktopRecognitionLanguageButton.disabled = true;
+    return;
+  }
+  if (!activeName) {
+    desktopRecognitionLanguageStatus.textContent =
+      "Native speech settings are unavailable. Restart JARVIS to load them.";
+    applyDesktopRecognitionLanguageButton.disabled = true;
+    return;
+  }
+  desktopRecognitionLanguageStatus.textContent = pendingName
+    ? `${activeName} is active on the desktop; ${pendingName} is saved and will apply after restart.`
+    : `${activeName} is active for the native desktop wake listener.`;
+  const selectedLanguage = document.getElementById("recognition-language").value;
+  applyDesktopRecognitionLanguageButton.disabled =
+    !SPEECH_RECOGNITION_LANGUAGE_NAMES[selectedLanguage] ||
+    selectedLanguage === (pendingName ? pendingLanguage : activeLanguage);
+}
+
+function resetSpeechRecognitionModelSelection() {
+  const savedModelId =
+    pendingSpeechRecognitionModelId || configuredSpeechRecognitionModelId;
+  if ([...speechRecognitionModelSelect.options].some(
+    (option) => option.value === savedModelId
+  )) {
+    speechRecognitionModelSelect.value = savedModelId;
+  }
+  updateSpeechRecognitionModelControls();
+}
+
+function updateApiProviderChoices(settings) {
+  const previousSelection = apiProviderSelect.value;
+  apiProviders = new Map();
+  if (settings && Array.isArray(settings.providers)) {
+    for (const provider of settings.providers) {
+      if (
+        provider &&
+        ["configured", "local", "openai", "gemini", "claude"].includes(provider.id) &&
+        typeof provider.name === "string" &&
+        provider.name.length <= 80 &&
+        typeof provider.configured === "boolean" &&
+        (provider.model === null ||
+          (typeof provider.model === "string" && provider.model.length <= 128))
+      ) {
+        apiProviders.set(provider.id, provider);
+      }
+    }
+  }
+  activeApiProvider = apiProviders.has(settings?.active_provider)
+    ? settings.active_provider
+    : "";
+  apiProviderSelect.replaceChildren();
+  for (const [providerId, provider] of apiProviders) {
+    const option = document.createElement("option");
+    option.value = providerId;
+    option.textContent = provider.name;
+    apiProviderSelect.append(option);
+  }
+  if (apiProviders.size === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Provider settings unavailable";
+    apiProviderSelect.append(option);
+    apiProviderSelect.disabled = true;
+    apiProviderCredentialFields.hidden = true;
+    saveApiProviderKeyButton.disabled = true;
+    removeApiProviderKeyButton.disabled = true;
+    activateApiProviderButton.disabled = true;
+    apiProviderStatus.textContent = "Provider settings are unavailable.";
+    return;
+  }
+
+  apiProviderSelect.disabled = false;
+  const selectedProvider = apiProviders.has(previousSelection)
+    ? previousSelection
+    : activeApiProvider;
+  apiProviderSelect.value = selectedProvider;
+  if (apiProviderModel.dataset.provider !== selectedProvider) {
+    apiProviderModel.value = apiProviders.get(selectedProvider)?.model || "";
+    apiProviderModel.dataset.provider = selectedProvider;
+  }
+  updateApiProviderControls();
+}
+
+function updateApiProviderControls() {
+  const selectedProvider = apiProviders.get(apiProviderSelect.value);
+  if (!selectedProvider) return;
+  const externalProvider = ["openai", "gemini", "claude"].includes(
+    selectedProvider.id,
+  );
+  apiProviderCredentialFields.hidden = !externalProvider;
+  apiProviderModel.disabled = !externalProvider;
+  apiProviderKey.disabled = !externalProvider;
+  saveApiProviderKeyButton.disabled = !externalProvider;
+  removeApiProviderKeyButton.disabled =
+    !externalProvider || !selectedProvider.configured;
+  activateApiProviderButton.disabled =
+    selectedProvider.id === activeApiProvider ||
+    (externalProvider && !selectedProvider.configured);
+  const active = apiProviders.get(activeApiProvider);
+  const activeModel = active?.model ? ` / ${active.model}` : "";
+  const keyStatus = externalProvider
+    ? selectedProvider.configured
+      ? "Saved key available."
+      : "No key saved."
+    : "";
+  apiProviderStatus.textContent =
+    `Active: ${active?.name || "unknown"}${activeModel}. ${keyStatus}`;
+}
+
+async function refreshMicrophoneDevices({ requestPermission = false } = {}) {
+  if (!navigator.mediaDevices?.enumerateDevices) {
+    microphoneDeviceStatus.textContent = "Microphone selection is unavailable in this browser.";
+    return;
+  }
+  try {
+    if (requestPermission) {
+      if (!navigator.mediaDevices.getUserMedia) {
+        microphoneDeviceStatus.textContent = (
+          "This browser cannot request microphone access."
+        );
+        return;
+      }
+      microphoneDeviceStatus.textContent = "Requesting microphone access…";
+      const permissionStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      for (const track of permissionStream.getTracks()) track.stop();
+    }
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices.filter((device) => device.kind === "audioinput");
+    const selectedDeviceId = preferences.microphoneDeviceId;
+    microphoneDeviceSelect.replaceChildren();
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = "System default microphone";
+    microphoneDeviceSelect.append(defaultOption);
+    let selectedDeviceAvailable = false;
+    let availableDeviceCount = 0;
+    for (const device of inputs) {
+      if (!device.deviceId) continue;
+      availableDeviceCount += 1;
+      const option = document.createElement("option");
+      option.value = device.deviceId;
+      option.textContent = device.label || `Microphone ${availableDeviceCount}`;
+      microphoneDeviceSelect.append(option);
+      if (device.deviceId === selectedDeviceId) selectedDeviceAvailable = true;
+    }
+    if (selectedDeviceId && selectedDeviceAvailable) {
+      microphoneDeviceSelect.value = selectedDeviceId;
+      microphoneDeviceStatus.textContent = (
+        "Microphone choice stays in this browser. Audio is not saved."
+      );
+    } else if (selectedDeviceId) {
+      microphoneDeviceSelect.value = "";
+      microphoneDeviceStatus.textContent = (
+        "The saved microphone is unavailable; the system default is selected."
+      );
+    } else if (availableDeviceCount === 0) {
+      microphoneDeviceStatus.textContent = (
+        "No microphone inputs were listed. Check Windows input settings and refresh again."
+      );
+    } else {
+      microphoneDeviceSelect.value = "";
+      microphoneDeviceStatus.textContent = (
+        "Microphone choice stays in this browser. Audio is not saved."
+      );
+    }
+  } catch (error) {
+    const message = error.name === "NotAllowedError" || error.name === "SecurityError"
+      ? "Microphone permission was denied. Allow access in browser settings, then refresh."
+      : error.name === "NotFoundError"
+        ? "No microphone was found. Connect or enable one, then refresh."
+        : `Microphones could not be listed (${error.name || "unknown error"}).`;
+    microphoneDeviceStatus.textContent = message;
+  }
+}
+
+function resetPasswordForm() {
+  passwordForm.reset();
+  newSessionPassword.type = "password";
+  const revealButton = document.getElementById("reveal-session-password");
+  revealButton.textContent = "SHOW";
+  revealButton.setAttribute("aria-pressed", "false");
+  passwordError.textContent = "";
+}
+
+function updateSpeechSettingLabels() {
+  const speed = Number(document.getElementById("speech-speed").value);
+  const clarity = Number(document.getElementById("speech-clarity").value);
+  document.getElementById("speech-speed-value").textContent = `${speed.toFixed(2)}x`;
+  document.getElementById("speech-clarity-value").textContent =
+    `${Math.round(clarity * 100)}%`;
+}
+
+function updateBrightnessLabel() {
+  document.getElementById("interface-brightness-value").textContent =
+    `${document.getElementById("interface-brightness").value}%`;
+}
+
+function updateFontSizeLabel() {
+  document.getElementById("interface-font-size-value").textContent =
+    `${document.getElementById("interface-font-size").value}%`;
+}
+
+function previewMiniTheme(accent) {
+  document.documentElement.dataset.accent = accent;
+  const styles = getComputedStyle(document.documentElement);
+  reactorMiniTheme = accent;
+  reactorAccentColor = styles.getPropertyValue("--reactor-accent").trim();
+  reactorAccentRgb = styles.getPropertyValue("--reactor-accent-rgb").trim();
+  scheduleReactorSphereFrame();
+}
+
+function updateSystemDisplayBrightnessControls() {
+  const selectedBrightness = Number(systemDisplayBrightnessInput.value);
+  systemDisplayBrightnessValue.textContent = currentSystemBrightnessLevels
+    ? `${selectedBrightness}%`
+    : "--%";
+  systemDisplayBrightnessInput.disabled = currentSystemBrightnessLevels === null;
+  applySystemDisplayBrightnessButton.disabled =
+    currentSystemBrightnessLevels === null ||
+    !currentSystemBrightnessLevels.some(
+      (level) => level !== selectedBrightness,
+    );
+}
+
+async function refreshSystemDisplayBrightness() {
+  currentSystemBrightnessLevels = null;
+  refreshSystemDisplayBrightnessButton.disabled = true;
+  updateSystemDisplayBrightnessControls();
+  systemDisplayBrightnessStatus.textContent =
+    "Checking Windows-managed display brightness...";
+  try {
+    const response = await api("/tools/get_system_display_brightness", {
+      method: "POST",
+      body: JSON.stringify({ arguments: {} }),
+    });
+    if (
+      response.status !== "success" ||
+      !response.result ||
+      typeof response.result !== "object" ||
+      Array.isArray(response.result)
+    ) {
+      throw new Error("Windows brightness status was unavailable.");
+    }
+    const result = response.result;
+    if (result.available === false && typeof result.message === "string") {
+      systemDisplayBrightnessStatus.textContent = result.message;
+      return;
+    }
+    if (
+      result.available !== true ||
+      !Array.isArray(result.brightness_levels) ||
+      result.brightness_levels.length === 0 ||
+      !result.brightness_levels.every(
+        (level) => Number.isInteger(level) && level >= 0 && level <= 100,
+      )
+    ) {
+      throw new Error("Windows returned invalid display brightness levels.");
+    }
+    currentSystemBrightnessLevels = result.brightness_levels;
+    const brightness = Math.round(
+      currentSystemBrightnessLevels.reduce((total, level) => total + level, 0) /
+        currentSystemBrightnessLevels.length,
+    );
+    systemDisplayBrightnessInput.value = String(brightness);
+    updateSystemDisplayBrightnessControls();
+    const levels = currentSystemBrightnessLevels
+      .map((level) => `${level}%`)
+      .join(", ");
+    systemDisplayBrightnessStatus.textContent =
+      `Current Windows brightness: ${levels} across ` +
+      `${currentSystemBrightnessLevels.length} supported display(s).`;
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "An unknown error occurred.";
+    systemDisplayBrightnessStatus.textContent =
+      `System brightness could not be read: ${message}`;
+  } finally {
+    refreshSystemDisplayBrightnessButton.disabled = false;
+    updateSystemDisplayBrightnessControls();
+  }
+}
+
+function showConfirmation(actionId, summary, toolName) {
+  pendingActionId = actionId;
+  pendingToolName = toolName;
+  confirmationSummary.textContent = summary || "A sensitive action is waiting for your decision.";
+  setState("AWAITING CONFIRMATION");
+  modal.showModal();
+}
+
+function formatStorageBytes(value) {
+  if (!Number.isFinite(value) || value < 0) return "Unavailable";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return value.toFixed(unit === 0 ? 0 : 2).replace(/\.00$/, "") + " " + units[unit];
+}
+
+function updateMemoryCapacity(memory) {
+  if (
+    !memory ||
+    !Number.isFinite(memory.used_bytes) ||
+    !Number.isFinite(memory.limit_bytes) ||
+    memory.used_bytes < 0 ||
+    memory.limit_bytes <= 0
+  ) {
+    const card = document.getElementById("memory-capacity-card");
+    const label = document.getElementById("memory-capacity-label");
+    const bar = document.getElementById("memory-capacity-bar");
+    const warning = document.getElementById("memory-capacity-warning");
+    if (card) card.dataset.state = "unavailable";
+    if (label) label.textContent = "Memory usage unavailable";
+    if (bar) {
+      bar.setAttribute("aria-valuenow", "0");
+      const fill = bar.querySelector("i");
+      if (fill) fill.style.width = "0%";
+    }
+    if (warning) warning.textContent = "Restart JARVIS to refresh memory usage.";
+    setText("temporary-memory-label", "Temporary // UNAVAILABLE");
+    setText("long-term-memory-label", "Long-term // UNAVAILABLE");
+    return;
+  }
+  const card = document.getElementById("memory-capacity-card");
+  const label = document.getElementById("memory-capacity-label");
+  const bar = document.getElementById("memory-capacity-bar");
+  const warning = document.getElementById("memory-capacity-warning");
+  const percentage = Math.min(100, memory.used_bytes / memory.limit_bytes * 100);
+  const percentLabel = percentage > 0 && percentage < 0.1
+    ? "<0.1%" : percentage.toFixed(1).replace(/\.0$/, "") + "%";
+  label.textContent = formatStorageBytes(memory.used_bytes) + " / " +
+    formatStorageBytes(memory.limit_bytes) + " (" + percentLabel + ")";
+  bar.setAttribute("aria-valuenow", String(Math.round(percentage)));
+  bar.querySelector("i").style.width = `${percentage}%`;
+  const warningMessages = {
+    warning: "One memory tier is approaching its limit.",
+    critical: "One memory tier is nearly full. New writes may fail.",
+    over_limit: "Existing memory exceeds a tier limit; new writes are blocked.",
+  };
+  const warningLevel = warningMessages[memory.warning] ? memory.warning : "ready";
+  card.dataset.state = warningLevel;
+  warning.textContent = warningMessages[memory.warning] || "";
+  const temporary = memory.temporary;
+  const longTerm = memory.long_term;
+  if (temporary && Number.isFinite(temporary.used_bytes) && Number.isFinite(temporary.limit_bytes)) {
+    setText(
+      "temporary-memory-label",
+      `Temporary // ${formatStorageBytes(temporary.used_bytes)} / ${formatStorageBytes(temporary.limit_bytes)}`,
+    );
+  }
+  if (longTerm && Number.isFinite(longTerm.used_bytes) && Number.isFinite(longTerm.limit_bytes)) {
+    setText(
+      "long-term-memory-label",
+      `Long-term // ${formatStorageBytes(longTerm.used_bytes)} / ${formatStorageBytes(longTerm.limit_bytes)}`,
+    );
+  }
+}
+
+function renderSystemDetails(status) {
+  const memory = status.memory_capacity;
+  const formatBytes = formatStorageBytes;
+  setText("detail-provider", status.provider || "Unavailable");
+  setText("detail-model", status.model || "Unavailable");
+  setText("detail-engine", status.provider || "Unavailable");
+  setText("detail-voice", status.voice_available ? status.voice_model || "Local voice" : "Unavailable");
+  setText("detail-tamil", status.tamil_voice_available ? "Available" : "Unavailable");
+  setText("detail-wake", status.wake_word_enabled === false
+    ? "Disabled" : status.wake_word || "Unavailable");
+  setText("detail-used", formatBytes(memory?.used_bytes));
+  setText("detail-limit", formatBytes(memory?.limit_bytes));
+  setText("detail-capacity", memory ? memory.warning || "Ready" : "Unavailable");
+  setText(
+    "detail-used",
+    memory?.temporary
+      ? `Temporary ${formatBytes(memory.temporary.used_bytes)} / ${formatBytes(memory.temporary.limit_bytes)}`
+      : formatBytes(memory?.used_bytes),
+  );
+  setText(
+    "detail-limit",
+    memory?.long_term
+      ? `Long-term ${formatBytes(memory.long_term.used_bytes)} / ${formatBytes(memory.long_term.limit_bytes)}`
+      : formatBytes(memory?.limit_bytes),
+  );
+}
+
+document.getElementById("refresh-system-status")?.addEventListener("click", async () => {
+  const button = document.getElementById("refresh-system-status");
+  const message = document.getElementById("status-refresh-message");
+  button.disabled = true;
+  message.textContent = "Refreshing status...";
+  try {
+    await updateStatus();
+    if (!message.textContent.includes("Restart JARVIS")) {
+      message.textContent = "Status refreshed at " + new Date().toLocaleTimeString();
+    }
+  } catch (error) {
+    message.textContent = "Refresh failed: " + (error.message || "Local service unavailable");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function updateStatus() {
+  if (statusUpdateInFlight) return statusUpdateInFlight;
+  statusUpdateInFlight = api("/status");
+  let status;
+  try {
+    status = await statusUpdateInFlight;
+    setAssistantStatus(true);
+    setText("system-connection", window.location.host + " / Connected");
+  } catch (error) {
+    setAssistantStatus(false);
+    setText("system-connection", "Unavailable");
+    throw error;
+  } finally {
+    statusUpdateInFlight = null;
+  }
+  updateMemoryCapacity(status.memory_capacity);
+  renderSystemDetails(status);
+  if (typeof status.user_name === "string" && status.user_name.trim()) {
+    defaultOwnerName = status.user_name.trim();
+    if (!ownerNameCustomized) {
+      preferences = { ...preferences, ownerName: defaultOwnerName };
+      if (settingsModal.open) {
+        document.getElementById("owner-name").value = defaultOwnerName;
+      }
+    }
+  }
+  const modelConnection = `${status.provider} / ${status.model}`;
+  setText("provider", modelConnection);
+  setText("system-provider", modelConnection);
+  const runtime = status.runtime;
+  const refreshMessage = document.getElementById("status-refresh-message");
+  if (refreshMessage) {
+    refreshMessage.textContent = runtime
+      ? "Status updated at " + new Date().toLocaleTimeString()
+      : "Runtime details unavailable. Restart JARVIS to load the latest service.";
+  }
+  const seconds = runtime?.uptime_seconds;
+  const uptime = Number.isFinite(seconds) && seconds >= 0
+    ? String(Math.floor(seconds / 3600)) + "h " +
+      String(Math.floor((seconds % 3600) / 60)) + "m " +
+      String(Math.floor(seconds % 60)) + "s"
+    : "Unavailable";
+  setText("system-uptime", uptime);
+  setText("system-version", runtime?.jarvis_version || "Unavailable");
+  setText("system-os", runtime?.operating_system || "Unavailable");
+  setText("system-python", runtime?.python_version || "Unavailable");
+  setText("system-refreshed", new Date().toLocaleTimeString());
+  document.getElementById("provider")?.setAttribute("title", modelConnection);
+  document.getElementById("system-provider")?.setAttribute("title", modelConnection);
+  setText("security", status.security_lock);
+  setText("hero-security", status.security_lock);
+  setText("audit-count", status.audit_log_count);
+  setText("system-audit", `${status.audit_log_count} EVENTS`);
+  const canChangeWebsitePassword =
+    status.website_password_change_available === true;
+  websitePasswordForm.hidden = !canChangeWebsitePassword;
+  websitePasswordManagerStatus.dataset.state = canChangeWebsitePassword
+    ? "ready"
+    : "unavailable";
+  websitePasswordManagerStatus.textContent = canChangeWebsitePassword
+    ? "READY"
+    : "NOT CONFIGURED";
+  document.getElementById("website-password-unavailable").hidden =
+    canChangeWebsitePassword;
+  voiceAvailable = status.voice_available;
+  voiceRecognizerStatus.textContent = voiceAvailable
+    ? "Faster-Whisper // READY"
+    : "Faster-Whisper // NOT READY";
+  tamilVoiceAvailable = status.tamil_voice_available === true;
+  const customTtsSupportStatus = document.getElementById(
+    "custom-tts-support-status",
+  );
+  if (customTtsSupportStatus) {
+    const tamilSupport = tamilVoiceAvailable
+      ? "Tamil voice output is installed."
+      : "Tamil voice output is not installed.";
+    customTtsSupportStatus.textContent =
+      `English voice output is supported. ${tamilSupport} ` +
+      "Thanglish is a response style, not a separate TTS model: Latin text uses an English voice and Tamil-script text uses the Tamil voice.";
+  }
+  updateVoiceModelChoices(status.voice_models, status.default_voice_model);
+  updateSpeechRecognitionModelChoices(
+    status.speech_recognition_models,
+    status.speech_recognition_model_id,
+    status.speech_recognition_model_pending_id,
+    status.speech_recognition_model_environment_override,
+  );
+  updateDesktopRecognitionLanguageStatus(
+    status.speech_recognition_language,
+    status.speech_recognition_language_pending,
+    status.speech_recognition_language_environment_override,
+  );
+  updateApiProviderChoices(status.api_provider_settings);
+  wakeWord = status.wake_word || "Jarvis";
+  const voiceStatus = voiceAvailable
+    ? `${availableVoiceModels.get(preferences.voiceModel) || status.voice_model || "LOCAL"}${tamilVoiceAvailable ? " + TA" : ""} / READY`
+    : "MODELS REQUIRED";
+  const voiceLinkStatus = voiceAvailable ? "READY" : "NOT READY";
+  const voiceLinkElement = document.getElementById("voice-availability");
+  setText("voice-availability", voiceLinkStatus);
+  if (voiceLinkElement) voiceLinkElement.dataset.state = voiceAvailable ? "ready" : "not-ready";
+  setText("system-voice", voiceStatus);
+  const voiceBar = document.getElementById("voice-bar");
+  if (voiceBar) voiceBar.classList.toggle("status-bar-active", voiceAvailable);
+  const speechOutputButton = document.getElementById("speech-output-button");
+  speechOutputButton.disabled = !voiceAvailable;
+  updateVoiceControls();
+  updateSpeechOutputControl();
+  reactor.disabled = !voiceAvailable;
+  document.getElementById("connection-label").textContent = "LOCAL LINK // SECURE";
+  if (status.pending_confirmations.length > 0 && !pendingActionId) {
+    const action = status.pending_confirmations[0];
+    showConfirmation(action.action_id, action.summary, action.tool_name);
+  } else if (!pendingActionId && !voiceEnabled) {
+    setState(status.state);
+  }
+}
+
+async function speakText(text, { requested = false } = {}) {
+    const playbackId = ++speechPlaybackId;
+    const previousAudio = voiceAudio;
+    voiceAudio = null;
+    if (previousAudio) previousAudio.stop();
+
+    if (!preferences.speechOutputEnabled && !requested) return false;
+    if (!voiceAvailable) {
+      if (requested) {
+        addLine("SYSTEM", "Install the local Whisper and an English voice model to enable voice.", "system-line", "processing");
+      }
+      return false;
+    }
+    if (containsTamilScript(text) && !tamilVoiceAvailable) {
+      addLine(
+        "SYSTEM",
+        "Tamil speech needs the local Tamil voice. Restart JARVIS after installing it.",
+        "system-line",
+        "processing",
+      );
+      recoverAfterSpeechFailure();
+      return false;
+    }
+    try {
+      const response = await authenticatedFetch("/voice/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          voice_mode: true,
+          speed: preferences.speechSpeed,
+          clarity: preferences.speechClarity,
+          voice_model: preferences.voiceModel,
+        }),
+      });
+      if (playbackId !== speechPlaybackId) return false;
+      if (!response.ok) {
+        let detail = "Local speech synthesis failed.";
+        try {
+          const body = await response.json();
+          if (typeof body.detail === "string") detail = body.detail;
+        } catch {
+          detail = "Local speech synthesis failed.";
+        }
+        addLine("SYSTEM", detail, "system-line");
+        recoverAfterSpeechFailure();
+        return false;
+      }
+      if (!voicePlaybackContext || voicePlaybackContext.state !== "running") {
+        if (!voicePlaybackUserActivated) {
+          throw new Error("Click or tap the JARVIS window once to enable audio playback.");
+        }
+        if (!voicePlaybackContext) {
+          throw new Error("Audio output is unavailable in this window.");
+        }
+        await voicePlaybackContext.resume();
+      }
+      if (voicePlaybackContext.state !== "running") {
+        throw new Error("Audio output is still blocked. Check the window's audio settings.");
+      }
+      const audioBuffer = await voicePlaybackContext.decodeAudioData(
+        await (await response.blob()).arrayBuffer(),
+      );
+      const audio = voicePlaybackContext.createBufferSource();
+      audio.buffer = audioBuffer;
+      audio.connect(voicePlaybackContext.destination);
+      voiceAudio = audio;
+      audio.addEventListener("ended", () => {
+        if (voiceAudio === audio) voiceAudio = null;
+        if (playbackId !== speechPlaybackId) return;
+        const activeProcessor = voiceProcessor;
+        if (!voiceCaptureBusy && activeProcessor) {
+          activeProcessor.disconnect();
+          if (voiceProcessor === activeProcessor) voiceProcessor = null;
+        }
+        if (voiceEnabled && !voiceCaptureBusy) void startVoiceCapture();
+        else if (!voiceCaptureBusy) setState("IDLE");
+      });
+      audio.start();
+      if (voiceEnabled && !waitingForWakeCommand) {
+        await startBargeInMonitor(audio);
+      }
+      return true;
+    } catch (error) {
+      if (playbackId !== speechPlaybackId) return false;
+      addLine("SYSTEM", `Speech playback failed: ${error.message}`, "system-line");
+      recoverAfterSpeechFailure();
+      return false;
+    }
+  }
+
+async function startBargeInMonitor(audio) {
+  if (!voiceEnabled || !voiceSource || !voiceContext || voiceCaptureBusy) return;
+  const captureSessionId = voiceSessionId;
+  const context = voiceContext;
+  const source = voiceSource;
+  if (context.state === "suspended") await context.resume();
+  if (
+    captureSessionId !== voiceSessionId ||
+    !voiceEnabled ||
+    voiceContext !== context ||
+    voiceSource !== source
+  ) return;
+
+  let processor;
+  try {
+    processor = await createVoiceCaptureProcessor(context);
+  } catch (error) {
+    if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+    addLine(
+      "SYSTEM",
+      `Voice capture could not start: ${error instanceof Error ? error.message : "Audio worklet unavailable."}`,
+      "system-line",
+    );
+    stopVoiceCapture();
+    return;
+  }
+  if (captureSessionId !== voiceSessionId || !voiceEnabled) {
+    processor.disconnect();
+    return;
+  }
+  const preRoll = [];
+  let chunks = [];
+  let speechFrames = 0;
+  let lastSpeechAt = 0;
+  let speechDetected = false;
+  voiceProcessor = processor;
+
+  processor.port.onmessage = (event) => {
+    if (
+      captureSessionId !== voiceSessionId ||
+      !voiceEnabled ||
+      voiceProcessor !== processor
+    ) return;
+
+    const input = event.data;
+    if (!(input instanceof Float32Array)) return;
+    let sum = 0;
+    for (let index = 0; index < input.length; index += 1) {
+      sum += input[index] * input[index];
+    }
+    const pcmChunk = toPcmChunk(input);
+    const rms = Math.sqrt(sum / input.length);
+
+    if (!speechDetected) {
+      preRoll.push(pcmChunk);
+      if (preRoll.length > 6) preRoll.shift();
+      speechFrames = rms > VOICE_SPEECH_RMS_THRESHOLD ? speechFrames + 1 : 0;
+      if (speechFrames >= 2) {
+        speechDetected = true;
+        voiceCaptureBusy = true;
+        emptyTranscriptNotified = false;
+        chunks = preRoll.slice();
+        lastSpeechAt = Date.now();
+        setState("LISTENING");
+        if (voiceAudio === audio) audio.stop();
+      }
+    } else {
+      chunks.push(pcmChunk);
+      if (rms > VOICE_SPEECH_RMS_THRESHOLD) lastSpeechAt = Date.now();
+      if (Date.now() - lastSpeechAt > VOICE_END_OF_SPEECH_SILENCE_MS) {
+        processor.disconnect();
+        if (voiceProcessor === processor) voiceProcessor = null;
+        void transcribeCapturedVoice(chunks);
+      }
+    }
+  };
+
+  source.connect(processor);
+  processor.connect(context.destination);
+}
+
+async function sendMessage(message, { fromVoice = false } = {}) {
+    const normalized = message.trim();
+    if (!normalized || sendInFlight) return;
+    const speechFollowUp = isSpokenFollowUp(normalized);
+    const speechRequested = requestsSpokenReply(normalized) || speechFollowUp;
+    const shouldSpeak = preferences.speechOutputEnabled || speechRequested;
+    sendInFlight = true;
+    commandInput.value = "";
+    commandInput.style.height = "auto";
+    const sendButton = document.querySelector(".send-button");
+    commandForm.setAttribute("aria-busy", "true");
+    transcript.setAttribute("aria-busy", "true");
+    if (sendButton) {
+      sendButton.disabled = true;
+      sendButton.setAttribute("aria-busy", "true");
+      sendButton.setAttribute("aria-label", "JARVIS is responding");
+    }
+    addLine("YOU", normalized, "speaker-user");
+    setState("THINKING");
+    let thinkingMessage = null;
+    const thinkingNotice = window.setTimeout(() => {
+      thinkingMessage = addLine("JARVIS", "Thinking", "thinking-message");
+    }, 180);
+    try {
+      if (isBrowserCommand(normalized) && !(await isBrowserBridgeAvailable())) {
+        addLine(
+          "SYSTEM",
+          "Load the optional J.A.R.V.I.S. Chrome extension and refresh this page before using browser actions.",
+          "system-line",
+          "processing",
+        );
+        setState("IDLE");
+        return;
+      }
+      if (speechFollowUp) {
+        const reply = lastAssistantReply || "Certainly, Sir. What would you like me to say?";
+        if (!lastAssistantReply) addLine("JARVIS", reply, "speaker-assistant");
+        setState("SPEAKING");
+        const played = await speakText(reply, { requested: true });
+        if (!voiceEnabled && !played) setState("IDLE");
+        return;
+      }
+      const response = await api("/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: normalized,
+          voice_mode: fromVoice || speechRequested,
+          response_language: preferences.responseLanguage,
+          user_name: preferences.ownerName,
+        }),
+      });
+      addLine("JARVIS", response.message, "speaker-assistant");
+      if (response.status === "pending_confirmation") {
+        showConfirmation(response.action_id, response.summary, response.tool_name);
+        if (shouldSpeak) {
+          const confirmationSpeech =
+            response.tool_name === "save_notepad_note"
+              ? "I drafted the note. Review it and approve if you want me to save it in Notepad."
+              : response.summary || response.message;
+          await speakText(confirmationSpeech, { requested: speechRequested });
+        }
+      } else {
+        setState("SPEAKING");
+        const played = shouldSpeak
+          ? await speakText(response.message, { requested: speechRequested })
+          : false;
+        if (!played) {
+          if (voiceEnabled) void startVoiceCapture();
+          else setState("IDLE");
+        }
+      }
+      void updateStatus().catch(() => {});
+    } catch (error) {
+      addLine("SYSTEM", error.message, "system-line");
+      setState("IDLE");
+      if (voiceEnabled) window.setTimeout(() => void startVoiceCapture(), 500);
+    } finally {
+      window.clearTimeout(thinkingNotice);
+      if (thinkingMessage) thinkingMessage.remove();
+      sendInFlight = false;
+      commandForm.removeAttribute("aria-busy");
+      transcript.removeAttribute("aria-busy");
+      if (sendButton) {
+        sendButton.disabled = false;
+        sendButton.removeAttribute("aria-busy");
+        sendButton.setAttribute("aria-label", "Send message");
+      }
+    }
+  }
+
+function isBrowserCommand(message) {
+  const normalized = message
+    .trim()
+    .replace(/^(?:(?:hey|okay|ok)[, ]+)?jarvis(?:[,.:;!? ]+|$)/iu, "")
+    .trim()
+    .toLowerCase();
+  return (
+    normalized === "/browser-read" ||
+    normalized === "read current browser tab" ||
+    normalized === "read my current browser tab" ||
+    normalized === "read current chrome tab" ||
+    normalized.startsWith("/browser-click ") ||
+    normalized.startsWith("/browser-type ")
+  );
+}
+
+function isBrowserBridgeAvailable() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (available) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      window.removeEventListener("message", handleMessage);
+      resolve(available);
+    };
+    const handleMessage = (event) => {
+      if (
+        event.source === window &&
+        event.origin === window.location.origin &&
+        event.data?.channel === BROWSER_BRIDGE_CHANNEL &&
+        event.data?.type === "ready"
+      ) {
+        finish(true);
+      }
+    };
+    const timeoutId = window.setTimeout(
+      () => finish(false),
+      BROWSER_BRIDGE_TIMEOUT_MS,
+    );
+    window.addEventListener("message", handleMessage);
+    window.postMessage(
+      { channel: BROWSER_BRIDGE_CHANNEL, type: "ping" },
+      window.location.origin,
+    );
+  });
+}
+
+async function startVoiceCapture() {
+    if (!voiceEnabled || !voiceAvailable || voiceCaptureBusy) return;
+    const captureSessionId = voiceSessionId;
+    if (!voiceStream) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            ...(preferences.microphoneDeviceId
+              ? { deviceId: { exact: preferences.microphoneDeviceId } }
+              : {}),
+          },
+        });
+        if (captureSessionId !== voiceSessionId || !voiceEnabled) {
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
+        voiceStream = stream;
+        voiceContext = new AudioContext({ sampleRate: 16000 });
+        voiceSource = voiceContext.createMediaStreamSource(voiceStream);
+      } catch (error) {
+        if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+        const message = error.name === "NotAllowedError" || error.name === "SecurityError"
+          ? "Microphone access is blocked. Allow microphone access for 127.0.0.1 in your browser's site settings, then try again."
+          : error.name === "NotFoundError"
+            ? preferences.microphoneDeviceId
+              ? "The selected microphone is unavailable. Choose a different input in Settings."
+              : "No microphone was found. Connect or enable a microphone, then try again."
+            : `Microphone access failed (${error.name || "unknown error"}).`;
+        addLine("SYSTEM", message, "system-line");
+        stopVoiceCapture();
+        return;
+      }
+    }
+    try {
+      if (voiceContext.state === "suspended") await voiceContext.resume();
+    } catch (error) {
+      if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+      addLine("SYSTEM", `Microphone audio could not start: ${error.message}`, "system-line");
+      stopVoiceCapture();
+      return;
+    }
+    if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+
+    voiceCaptureBusy = true;
+    setState("LISTENING");
+    const chunks = [];
+    let speechStarted = false;
+    let speechFrames = 0;
+    let lastSpeechAt = 0;
+    const startedAt = Date.now();
+    let processed = false;
+    let mutedSince = null;
+
+    let processor;
+    try {
+      processor = await createVoiceCaptureProcessor(voiceContext);
+    } catch (error) {
+      if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+      voiceCaptureBusy = false;
+      addLine(
+        "SYSTEM",
+        `Voice capture could not start: ${error instanceof Error ? error.message : "Audio worklet unavailable."}`,
+        "system-line",
+      );
+      stopVoiceCapture();
+      return;
+    }
+    if (captureSessionId !== voiceSessionId || !voiceEnabled) {
+      processor.disconnect();
+      return;
+    }
+    voiceProcessor = processor;
+    processor.port.onmessage = (event) => {
+      if (processed || !voiceEnabled || voiceProcessor !== processor) return;
+      const input = event.data;
+      if (!(input instanceof Float32Array)) return;
+      const microphoneTrack = voiceStream?.getAudioTracks()[0];
+      if (microphoneTrack?.muted) {
+        if (mutedSince === null) mutedSince = Date.now();
+        if (Date.now() - mutedSince > 1500) {
+          processed = true;
+          processor.disconnect();
+          if (voiceProcessor === processor) voiceProcessor = null;
+          voiceCaptureBusy = false;
+          addLine(
+            "SYSTEM",
+            "The microphone is not sending audio. Check its hardware mute and Windows input settings, then turn the mic on again.",
+            "system-line",
+          );
+          stopVoiceCapture();
+        }
+        return;
+      }
+      mutedSince = null;
+      let sum = 0;
+      for (let index = 0; index < input.length; index += 1) sum += input[index] * input[index];
+      const rms = Math.sqrt(sum / input.length);
+      if (rms > VOICE_SPEECH_RMS_THRESHOLD) {
+        speechFrames += 1;
+        lastSpeechAt = Date.now();
+        if (speechFrames >= VOICE_MIN_SPEECH_FRAMES && !speechStarted) {
+          speechStarted = true;
+          emptyTranscriptNotified = false;
+        }
+      } else if (!speechStarted) {
+        speechFrames = 0;
+      }
+      chunks.push(toPcmChunk(input));
+      const elapsed = Date.now() - startedAt;
+      const silenceElapsed = speechStarted ? Date.now() - lastSpeechAt : elapsed;
+      if (!speechStarted && elapsed > VOICE_MAX_CAPTURE_MS) {
+        processed = true;
+        processor.disconnect();
+        if (voiceProcessor === processor) voiceProcessor = null;
+        voiceCaptureBusy = false;
+        if (!emptyTranscriptNotified) {
+          addLine(
+            "SYSTEM",
+            "I can't hear your voice. Check your microphone and try again.",
+            "system-line",
+          );
+          emptyTranscriptNotified = true;
+        }
+        setState("IDLE");
+        if (voiceEnabled) window.setTimeout(() => void startVoiceCapture(), 1000);
+        return;
+      }
+      if (
+        speechStarted &&
+        (
+          silenceElapsed > VOICE_END_OF_SPEECH_SILENCE_MS ||
+          elapsed >= VOICE_MAX_CAPTURE_MS
+        )
+      ) {
+        processed = true;
+        processor.disconnect();
+        if (voiceProcessor === processor) voiceProcessor = null;
+        void transcribeCapturedVoice(chunks);
+      }
+    };
+    voiceSource.connect(processor);
+    processor.connect(voiceContext.destination);
+  }
+
+  async function transcribeCapturedVoice(chunks) {
+    const captureSessionId = voiceSessionId;
+    const byteLength = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+    const pcm = new Uint8Array(byteLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+      pcm.set(new Uint8Array(chunk), offset);
+      offset += chunk.byteLength;
+    }
+    setState("THINKING");
+    let busyRetryAfterSeconds = 0;
+    try {
+      const recognitionLanguage = encodeURIComponent(
+        preferences.recognitionLanguage,
+      );
+      const response = await authenticatedFetch(
+        `/voice/transcribe?language=${recognitionLanguage}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            Authorization: `Bearer ${sessionToken}`,
+          },
+          body: pcm,
+        },
+      );
+      if (!response.ok) {
+        let detail = `Local voice transcription failed (${response.status}).`;
+        try {
+          const body = await response.json();
+          if (typeof body.detail === "string") detail = body.detail;
+        } catch {
+          // Keep the status-based error when the server does not return JSON.
+        }
+        busyRetryAfterSeconds = Number.parseInt(
+          response.headers.get("Retry-After") || "",
+          10,
+        ) || 0;
+        throw new Error(detail);
+      }
+      const result = await response.json();
+      if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+      voiceCaptureBusy = false;
+      let transcript = (result.transcript || "").trim();
+      if (!transcript) {
+        if (!emptyTranscriptNotified) {
+          addLine(
+            "SYSTEM",
+            "I couldn't understand that. Please repeat it.",
+            "system-line",
+            "processing",
+          );
+          emptyTranscriptNotified = true;
+        }
+        setState("IDLE");
+        if (voiceEnabled) {
+          window.setTimeout(
+            () => void startVoiceCapture(),
+            VOICE_EMPTY_TRANSCRIPT_RETRY_MS,
+          );
+        }
+        return;
+      }
+      emptyTranscriptNotified = false;
+      transcript = stripOptionalWakeWord(transcript);
+      if (!transcript) {
+        if (pendingActionId) {
+          if (preferences.speechOutputEnabled) {
+            await speakText("Please say approve or deny.");
+          } else {
+            setState("LISTENING");
+            window.setTimeout(() => void startVoiceCapture(), 250);
+          }
+        } else {
+          waitingForWakeCommand = true;
+          const acknowledgement = "I'm listening, Sir.";
+          addLine("JARVIS", acknowledgement, "speaker-assistant");
+          if (preferences.speechOutputEnabled) {
+            setState("SPEAKING");
+            await speakText(acknowledgement);
+          } else {
+            setState("LISTENING");
+            window.setTimeout(() => void startVoiceCapture(), 250);
+          }
+        }
+        return;
+      }
+      waitingForWakeCommand = false;
+      if (pendingActionId) {
+        addLine("YOU", transcript, "speaker-user");
+        const choice = transcript.toLowerCase().replace(/[.!?]+$/u, "").trim();
+        if (choice === "approve" || choice === "yes") {
+          await resolveConfirmation(true);
+        } else if (choice === "deny" || choice === "no") {
+          await resolveConfirmation(false);
+        } else {
+          await speakText("Please say approve or deny.");
+        }
+      } else {
+        await sendMessage(transcript, { fromVoice: true });
+      }
+    } catch (error) {
+      if (captureSessionId !== voiceSessionId || !voiceEnabled) return;
+      voiceCaptureBusy = false;
+      addLine("SYSTEM", error.message, "system-line");
+      setState("IDLE");
+      if (voiceEnabled) {
+        const retryDelay = busyRetryAfterSeconds > 0
+          ? Math.max(busyRetryAfterSeconds * 1000, 5000)
+          : 500;
+        window.setTimeout(() => void startVoiceCapture(), retryDelay);
+      }
+    }
+  }
+
+async function enableVoice() {
+    if (!voiceAvailable) {
+      addLine("SYSTEM", "Install the local Whisper and an English voice model to enable voice.", "system-line", "processing");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      addLine("SYSTEM", "This browser cannot provide local microphone capture.", "system-line");
+      return;
+    }
+    voiceSessionId += 1;
+    if (voiceProcessor) voiceProcessor.disconnect();
+    voiceProcessor = null;
+    voiceCaptureBusy = false;
+    voiceEnabled = true;
+    emptyTranscriptNotified = false;
+    waitingForWakeCommand = false;
+    updateVoiceControls();
+    await startVoiceCapture();
+  }
+
+function stopVoiceCapture() {
+    voiceSessionId += 1;
+    voiceEnabled = false;
+    waitingForWakeCommand = false;
+    speechPlaybackId += 1;
+    if (voiceAudio) {
+      const activeAudio = voiceAudio;
+      voiceAudio = null;
+      activeAudio.stop();
+    }
+    const activeProcessor = voiceProcessor;
+    voiceProcessor = null;
+    if (activeProcessor) activeProcessor.disconnect();
+    const activeSource = voiceSource;
+    voiceSource = null;
+    if (activeSource) activeSource.disconnect();
+    if (voiceStream) {
+      for (const track of voiceStream.getTracks()) track.stop();
+      voiceStream = null;
+    }
+    if (voiceContext) {
+      void voiceContext.close();
+      voiceContext = null;
+    }
+    voiceCaptureBusy = false;
+    updateVoiceControls();
+    setState("IDLE");
+  }
+
+function disableVoice() {
+    if (!voiceEnabled) return;
+    stopVoiceCapture();
+  }
+
+document.getElementById("voice-button").addEventListener("click", () => {
+  if (voiceEnabled) disableVoice();
+  else void enableVoice();
+});
+
+function updateSpeechOutputControl() {
+  const button = document.getElementById("speech-output-button");
+  if (!button) return;
+  const enabled = preferences.speechOutputEnabled;
+  button.textContent = enabled ? "ON" : "OFF";
+  button.dataset.enabled = String(enabled);
+  button.setAttribute("aria-pressed", String(enabled));
+  button.setAttribute(
+    "aria-label",
+    enabled ? "Turn voice replies off" : "Turn voice replies on",
+  );
+}
+
+document.getElementById("speech-output-button").addEventListener("click", () => {
+  unlockAudioPlayback();
+  const enabled = !preferences.speechOutputEnabled;
+  preferences = {
+    ...preferences,
+    speechOutputEnabled: enabled,
+    speechOutputConfigured: true,
+  };
+  updateSpeechOutputControl();
+  updateVoiceControls();
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+  } catch (error) {
+    addLine("SYSTEM", `Speech output preference could not be saved: ${error.message}`, "system-line");
+  }
+  if (enabled) {
+    void speakText("Voice output enabled.");
+    return;
+  }
+
+  speechPlaybackId += 1;
+  if (voiceAudio) {
+    const activeAudio = voiceAudio;
+    voiceAudio = null;
+    activeAudio.stop();
+  }
+  if (voiceEnabled && !voiceCaptureBusy) void startVoiceCapture();
+  else if (!voiceCaptureBusy) setState("IDLE");
+});
+
+let reactorPointerId = null;
+let reactorDragMoved = false;
+let reactorDragStartX = 0;
+let reactorDragStartY = 0;
+let reactorDragBaseYaw = 0;
+let reactorDragBasePitch = 0;
+let reactorYaw = 0;
+let reactorPitch = 0;
+let reactorReturnAnimation = null;
+let reactorSphereFrame = null;
+let reactorMiniTheme = "cyan";
+let reactorAccentColor = "#70dbff";
+let reactorAccentRgb = "112, 219, 255";
+
+const reactorSphereCanvas = reactor.querySelector(".reactor-sphere");
+const reactorSphereContext = reactorSphereCanvas?.getContext("2d");
+
+function scheduleReactorSphereFrame() {
+  if (
+    !reactorSphereContext ||
+    !reactorSphereCanvas ||
+    document.hidden ||
+    reactorSphereFrame !== null
+  ) {
+    return;
+  }
+  reactorSphereFrame = requestAnimationFrame(() => {
+    reactorSphereFrame = null;
+    drawReactorSphere();
+  });
+}
+
+function releaseReactorToNeutral() {
+  if (reactorReturnAnimation !== null) cancelAnimationFrame(reactorReturnAnimation);
+  if (prefersReducedMotion.matches) {
+    reactorYaw = 0;
+    reactorPitch = 0;
+    scheduleReactorSphereFrame();
+    return;
+  }
+  const startedAt = performance.now();
+  const startYaw = reactorYaw;
+  const startPitch = reactorPitch;
+  const duration = 520;
+  const easeOutCubic = (value) => 1 - Math.pow(1 - value, 3);
+
+  const returnFrame = (now) => {
+    const progress = Math.min((now - startedAt) / duration, 1);
+    const eased = easeOutCubic(progress);
+    reactorYaw = startYaw + (0 - startYaw) * eased;
+    reactorPitch = startPitch + (0 - startPitch) * eased;
+    if (progress < 1) {
+      reactorReturnAnimation = requestAnimationFrame(returnFrame);
+    } else {
+      reactorYaw = 0;
+      reactorPitch = 0;
+      reactorReturnAnimation = null;
+    }
+  };
+
+  reactorReturnAnimation = requestAnimationFrame(returnFrame);
+}
+
+function drawReactorSphere() {
+  if (!reactorSphereContext || !reactorSphereCanvas) return;
+  const context = reactorSphereContext;
+  const accentColor = (alpha, cyanColor) =>
+    reactorMiniTheme === "cyan"
+      ? cyanColor
+      : `rgba(${reactorAccentRgb}, ${alpha})`;
+  const size = reactorSphereCanvas.width;
+  const center = size / 2;
+  const radius = size * 0.43;
+  context.clearRect(0, 0, size, size);
+
+  const surface = context.createRadialGradient(
+    center - radius * 0.28,
+    center - radius * 0.32,
+    radius * 0.04,
+    center,
+    center,
+    radius,
+  );
+  surface.addColorStop(0, "rgba(224, 252, 255, .38)");
+  surface.addColorStop(0.16, accentColor(0.16, "rgba(112, 219, 255, .16)"));
+  surface.addColorStop(0.48, "rgba(20, 67, 88, .42)");
+  surface.addColorStop(0.78, "rgba(6, 24, 35, .88)");
+  surface.addColorStop(1, "rgba(1, 7, 11, .98)");
+  context.beginPath();
+  context.arc(center, center, radius, 0, Math.PI * 2);
+  context.fillStyle = surface;
+  context.fill();
+
+  context.save();
+  context.beginPath();
+  context.arc(center, center, radius - 2, 0, Math.PI * 2);
+  context.clip();
+
+  const highlightX = center - radius * (0.24 + Math.sin(reactorYaw) * 0.08);
+  const highlightY = center - radius * (0.26 + Math.sin(reactorPitch) * 0.06);
+  const highlight = context.createRadialGradient(highlightX, highlightY, 2, highlightX, highlightY, radius * 0.78);
+  highlight.addColorStop(0, "rgba(210, 248, 255, .28)");
+  highlight.addColorStop(0.28, accentColor(0.08, "rgba(112, 219, 255, .08)"));
+  highlight.addColorStop(1, accentColor(0, "rgba(112, 219, 255, 0)"));
+  context.fillStyle = highlight;
+  context.fillRect(center - radius, center - radius, radius * 2, radius * 2);
+  context.restore();
+
+  const nucleus = context.createRadialGradient(
+    center - radius * 0.08,
+    center - radius * 0.09,
+    2,
+    center,
+    center,
+    radius * 0.22,
+  );
+  nucleus.addColorStop(0, "#eaffff");
+  nucleus.addColorStop(
+    0.18,
+    reactorMiniTheme === "cyan" ? "#70dbff" : reactorAccentColor,
+  );
+  nucleus.addColorStop(
+    0.62,
+    accentColor(0.55, "#176a89"),
+  );
+  nucleus.addColorStop(1, "#082331");
+  context.beginPath();
+  context.arc(center, center, radius * 0.16, 0, Math.PI * 2);
+  context.fillStyle = nucleus;
+  context.shadowBlur = 16;
+  context.shadowColor = accentColor(0.86, "rgba(112, 219, 255, .86)");
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.beginPath();
+  context.arc(center, center, radius - 2, 0, Math.PI * 2);
+  context.strokeStyle = accentColor(0.72, "rgba(177, 238, 255, .72)");
+  context.lineWidth = 1.4;
+  context.stroke();
+
+  if (!prefersReducedMotion.matches) scheduleReactorSphereFrame();
+}
+
+scheduleReactorSphereFrame();
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (reactorSphereFrame !== null) cancelAnimationFrame(reactorSphereFrame);
+    reactorSphereFrame = null;
+    return;
+  }
+  scheduleReactorSphereFrame();
+});
+
+prefersReducedMotion.addEventListener("change", () => {
+  if (prefersReducedMotion.matches && reactorReturnAnimation !== null) {
+    cancelAnimationFrame(reactorReturnAnimation);
+    reactorReturnAnimation = null;
+    reactorYaw = 0;
+    reactorPitch = 0;
+  }
+  scheduleReactorSphereFrame();
+});
+
+reactor.addEventListener("pointerdown", (event) => {
+  reactorPointerId = event.pointerId;
+  reactorDragMoved = false;
+  reactorDragStartX = event.clientX;
+  reactorDragStartY = event.clientY;
+  reactorDragBaseYaw = reactorYaw;
+  reactorDragBasePitch = reactorPitch;
+  reactor.classList.add("dragging");
+  reactor.setPointerCapture(event.pointerId);
+});
+
+reactor.addEventListener("pointermove", (event) => {
+  if (reactorPointerId !== event.pointerId) return;
+  const deltaX = event.clientX - reactorDragStartX;
+  const deltaY = event.clientY - reactorDragStartY;
+  if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) reactorDragMoved = true;
+  reactorYaw = reactorDragBaseYaw + deltaX * 0.012;
+  reactorPitch = Math.max(-1.2, Math.min(1.2, reactorDragBasePitch + deltaY * 0.012));
+  scheduleReactorSphereFrame();
+});
+
+reactor.addEventListener("pointerup", (event) => {
+  if (reactorPointerId !== event.pointerId) return;
+  reactorPointerId = null;
+  reactor.classList.remove("dragging");
+  if (reactor.hasPointerCapture(event.pointerId)) reactor.releasePointerCapture(event.pointerId);
+  releaseReactorToNeutral();
+});
+
+reactor.addEventListener("pointercancel", () => {
+  reactorPointerId = null;
+  reactor.classList.remove("dragging");
+  releaseReactorToNeutral();
+});
+
+reactor.addEventListener("dblclick", () => {
+  reactorYaw = 0;
+  reactorPitch = 0;
+  scheduleReactorSphereFrame();
+});
+
+reactor.addEventListener("keydown", (event) => {
+  const step = event.shiftKey ? 0.28 : 0.1;
+  if (event.key === "ArrowUp") reactorPitch = Math.max(-1.2, reactorPitch - step);
+  else if (event.key === "ArrowDown") reactorPitch = Math.min(1.2, reactorPitch + step);
+  else if (event.key === "ArrowLeft") reactorYaw -= step;
+  else if (event.key === "ArrowRight") reactorYaw += step;
+  else return;
+  event.preventDefault();
+  scheduleReactorSphereFrame();
+});
+
+reactor.addEventListener("click", (event) => {
+  if (reactorDragMoved) {
+    reactorDragMoved = false;
+    event.preventDefault();
+    return;
+  }
+  if (voiceEnabled) disableVoice();
+  else void enableVoice();
+});
+
+document.querySelectorAll("[data-command]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const command = button.dataset.command;
+    if (!command || sendInFlight) return;
+    if (document.getElementById("actions-view").classList.contains("active")) {
+      switchView("home");
+    }
+    if (button.hasAttribute("data-compose")) {
+      commandInput.value = command;
+      commandInput.focus();
+      commandInput.setSelectionRange(command.length, command.length);
+      return;
+    }
+    void sendMessage(command);
+  });
+});
+
+function switchView(viewName) {
+  document.querySelectorAll(".workspace-view").forEach((view) => {
+    view.classList.toggle("active", view.id === `${viewName}-view`);
+  });
+  document.querySelectorAll(".rail-button[data-view]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.view === viewName);
+  });
+  const labels = {
+    home: "COMMAND CENTER",
+    actions: "ACTION MATRIX",
+    system: "SYSTEM STATUS",
+  };
+  setText("sector-label", labels[viewName] || "COMMAND CENTER");
+  if (viewName === "home" && preferences.autoScroll) {
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+}
+
+document.querySelectorAll(".rail-button[data-view], .rail-brand[data-view]").forEach((button) => {
+  button.addEventListener("click", () => switchView(button.dataset.view));
+});
+
+commandInput.addEventListener("input", () => {
+  commandInput.style.height = "auto";
+  commandInput.style.height = `${Math.min(commandInput.scrollHeight, 160)}px`;
+});
+
+commandInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey) return;
+  event.preventDefault();
+  if (!sendInFlight) commandForm.requestSubmit();
+});
+
+commandForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = commandInput.value.trim();
+  if (!message) return;
+  unlockAudioPlayback();
+  await sendMessage(message);
+});
+
+async function resolveConfirmation(approved) {
+  if (!pendingActionId) return;
+  const actionId = pendingActionId;
+  const toolName = pendingToolName;
+  const sessionPasswordToActivate = pendingSessionPassword;
+  let result = null;
+  let spokenReply = null;
+  pendingActionId = null;
+  pendingToolName = null;
+  pendingSessionPassword = null;
+  modal.close();
+  try {
+    result = await api(`/confirm/${encodeURIComponent(actionId)}`, {
+      method: "POST",
+      body: JSON.stringify({ approved }),
+    });
+    if (result.status === "denied") {
+      if (toolName === "select_voice_recognition_language") {
+        desktopRecognitionLanguageStatus.textContent =
+          "Language change denied; the current desktop setting is unchanged.";
+      }
+      addLine("JARVIS", "Action denied.", "speaker-assistant");
+      spokenReply = "Action denied.";
+    } else if (toolName === "request_website_password_reset") {
+      currentWebsitePasswordField.hidden = true;
+      currentWebsitePassword.required = false;
+      websiteResetCodeField.hidden = false;
+      websiteResetCode.required = true;
+      const expiresMinutes = Number(result.result?.expires_minutes) || 10;
+      if (result.result?.email_sent === true) {
+        const recipient = result.result.recipient_masked || "your Gmail";
+        const message =
+          `A one-time reset code was sent to ${recipient}. ` +
+          `It expires in ${expiresMinutes} minutes.`;
+        addLine("JARVIS", message, "speaker-assistant");
+        websitePasswordManagerStatus.dataset.state = "pending";
+        websitePasswordManagerStatus.textContent = "RESET CODE SENT";
+        websitePasswordError.textContent = "";
+        spokenReply = message;
+      } else if (typeof result.result?.gmail_compose_url === "string") {
+        const message =
+          `Gmail compose opened with a one-time code that expires in ` +
+          `${expiresMinutes} minutes. Send the email, then enter the code below.`;
+        addLine("JARVIS", message, "speaker-assistant");
+        websitePasswordManagerStatus.dataset.state = "pending";
+        websitePasswordManagerStatus.textContent = "RESET CODE READY";
+        websitePasswordError.textContent =
+          "Gmail SMTP is not configured. Send the compose email, then enter the code.";
+        window.open(result.result.gmail_compose_url, "_blank", "noopener,noreferrer");
+        spokenReply = message;
+      } else {
+        addLine("JARVIS", "The reset-code request was completed.", "speaker-assistant");
+        spokenReply = "The reset-code request was completed.";
+      }
+    } else if (toolName === "change_session_password") {
+      if (result.result?.updated && sessionPasswordToActivate) {
+        sessionToken = sessionPasswordToActivate;
+        sessionStorage.setItem(TOKEN_KEY, sessionToken);
+        addLine("JARVIS", "Local app password changed.", "speaker-assistant");
+        spokenReply = "Local app password changed.";
+      } else {
+        addLine("JARVIS", "Password changed. Sign in again to continue.", "speaker-assistant");
+        spokenReply = "Password changed. Sign in again to continue.";
+      }
+    } else if (toolName === "change_website_password") {
+      websitePasswordManagerStatus.dataset.state = "updated";
+      websitePasswordManagerStatus.textContent = "PASSWORD UPDATED";
+      addLine(
+        "JARVIS",
+        "Website access password changed. Existing visitor sessions are signed out.",
+        "speaker-assistant",
+      );
+      spokenReply = "Website access password changed.";
+    } else if (toolName === "save_api_credential") {
+      const providerName =
+        apiProviders.get(result.result?.provider)?.name || "API provider";
+      addLine(
+        "JARVIS",
+        `${providerName} key encrypted and saved on this PC. It is not active until selected.`,
+        "speaker-assistant",
+      );
+      spokenReply = "The API key was encrypted and saved locally.";
+    } else if (toolName === "remove_api_credential") {
+      addLine("JARVIS", "Saved API key removed.", "speaker-assistant");
+      spokenReply = "The saved API key was removed.";
+    } else if (toolName === "clear_temporary_memory" && result.result?.cleared === true) {
+      addLine(
+        "JARVIS",
+        "Today's temporary chat history and temporary entries were cleared.",
+        "speaker-assistant",
+      );
+      spokenReply = "Today's short-term memory was cleared.";
+    } else if (toolName === "read_temporary_memory") {
+      const entries = Array.isArray(result.result?.entries)
+        ? result.result.entries.filter((entry) => typeof entry === "string")
+        : [];
+      const message = entries.length
+        ? `Temporary memory: ${entries.join("\n")}`
+        : "Temporary memory is empty.";
+      addLine("JARVIS", message, "speaker-assistant");
+      spokenReply = message;
+    } else if (toolName === "read_personal_profile") {
+      const parts = [];
+      if (result.result?.name) parts.push(`Name: ${result.result.name}`);
+      if (result.result?.email) parts.push(`Gmail/email: ${result.result.email}`);
+      if (result.result?.address) parts.push(`Address: ${result.result.address}`);
+      const message = parts.length
+        ? `Personal profile:\n${parts.join("\n")}`
+        : "Personal profile is empty.";
+      addLine("JARVIS", message, "speaker-assistant");
+      spokenReply = message;
+    } else if (
+      toolName === "save_personal_profile" &&
+      result.result?.saved === true
+    ) {
+      addLine("JARVIS", "Personal profile saved encrypted on this PC.", "speaker-assistant");
+      personalProfileStatus.textContent = "Profile saved encrypted on this PC.";
+      spokenReply = "Personal profile saved on this PC.";
+      await loadPersonalProfile();
+    } else if (toolName === "select_api_provider") {
+      const providerName =
+        apiProviders.get(result.result?.provider)?.name || "selected provider";
+      addLine("JARVIS", `Chat now uses ${providerName}.`, "speaker-assistant");
+      spokenReply = `Chat now uses ${providerName}.`;
+    } else if (
+      toolName === "select_voice_recognizer_model" &&
+      result.result?.saved === true
+    ) {
+      const modelName =
+        typeof result.result.model_name === "string"
+          ? result.result.model_name
+          : "The selected local model";
+      const message = result.result.restart_required === true
+        ? `${modelName} is saved for speech recognition. Restart JARVIS to apply it; the chat language model is unchanged.`
+        : `${modelName} matches the active speech recognizer. No restart is needed.`;
+      addLine("JARVIS", message, "speaker-assistant");
+      speechRecognitionModelStatus.textContent = message;
+      spokenReply = message;
+    } else if (
+      toolName === "select_voice_recognition_language" &&
+      result.result?.saved === true
+    ) {
+      const languageName =
+        SPEECH_RECOGNITION_LANGUAGE_NAMES[result.result.language] ||
+        "Selected language";
+      const message = result.result.restart_required === true
+        ? `${languageName} is saved for native desktop recognition. Restart JARVIS to apply it; browser recognition is unchanged.`
+        : `${languageName} is already active for native desktop recognition.`;
+      addLine("JARVIS", message, "speaker-assistant");
+      desktopRecognitionLanguageStatus.textContent = message;
+      spokenReply = message;
+    } else if (
+      toolName === "save_notepad_note" &&
+      result.result?.saved === true &&
+      result.result?.opened === true &&
+      typeof result.result?.path === "string"
+    ) {
+      const message = `Saved and opened in Notepad: ${result.result.path}`;
+      addLine("JARVIS", message, "speaker-assistant");
+      spokenReply = "The note was saved and opened in Notepad.";
+    } else if (toolName === "browser_tab_action" && result.browser_action_ready) {
+      result = await runApprovedBrowserAction(actionId);
+      if (result.status === "completed" && result.operation === "read") {
+        const summary = result.summary
+          ? `Summary: ${result.summary}\n\n`
+          : "";
+        const summaryError = result.summary_error
+          ? `${result.summary_error}\n\n`
+          : "";
+        const summaryNote = result.summary_note
+          ? `${result.summary_note}\n\n`
+          : "";
+        addLine(
+          "JARVIS",
+          `${result.title}\n${result.url}\n\n${summary}${summaryError}${summaryNote}${result.content}`,
+          "speaker-assistant",
+        );
+        spokenReply =
+          result.summary || "I read the Chrome tab. Its content is shown in the conversation.";
+        lastAssistantReply = spokenReply;
+      } else if (result.status === "completed") {
+        addLine("JARVIS", result.message, "speaker-assistant");
+        spokenReply = result.message;
+        lastAssistantReply = spokenReply;
+      } else {
+        addLine("SYSTEM", result.message, "system-line");
+        spokenReply = result.message;
+      }
+    } else if (toolName === "read_note" && result.result?.found) {
+      addLine("JARVIS", `${result.result.title}: ${result.result.content}`, "speaker-assistant");
+    } else if (toolName === "read_note") {
+      addLine("JARVIS", `No note titled “${result.result?.title}” was found.`, "speaker-assistant");
+    } else if (toolName === "get_daily_briefing" && result.result?.summary) {
+      addLine("JARVIS", result.result.summary, "speaker-assistant");
+    } else if (toolName === "summarize_workspace_file" && typeof result.result === "string") {
+      addLine("JARVIS", result.result, "speaker-assistant");
+    } else if (toolName === "read_owner_memory") {
+      const entries = Array.isArray(result.result?.entries)
+        ? result.result.entries.filter((entry) => typeof entry === "string")
+        : [];
+      const message = entries.length
+        ? `Saved memory: ${entries.join("\n")}`
+        : "Owner Secured Memory is empty.";
+      addLine("JARVIS", message, "speaker-assistant");
+      spokenReply = entries.length
+        ? `Your saved memory is: ${entries.join(". ")}`
+        : "Owner Secured Memory is empty.";
+    } else {
+      addLine("JARVIS", "Action approved and completed.", "speaker-assistant");
+      spokenReply = "Action approved and completed.";
+    }
+  } catch (error) {
+    addLine("SYSTEM", error.message, "system-line");
+  }
+  setState("IDLE");
+  restoreSettingsAfterConfirmation();
+  await updateStatus();
+  if (preferences.speechOutputEnabled && result) {
+    await speakText(spokenReply || "Action approved and completed.");
+  }
+}
+
+async function runApprovedBrowserAction(actionId) {
+  const extensionResult = await new Promise((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      window.removeEventListener("message", handleMessage);
+      reject(new Error("Chrome did not return a result. Verify the granted tab before retrying."));
+    }, 10_000);
+    function handleMessage(event) {
+      if (
+        event.source !== window ||
+        event.origin !== window.location.origin ||
+        event.data?.channel !== BROWSER_BRIDGE_CHANNEL ||
+        event.data?.type !== "result" ||
+        event.data?.action_id !== actionId
+      ) {
+        return;
+      }
+      window.clearTimeout(timeoutId);
+      window.removeEventListener("message", handleMessage);
+      if (typeof event.data.success !== "boolean") {
+        reject(new Error("The Chrome extension returned an invalid result."));
+        return;
+      }
+      resolve({
+        success: event.data.success,
+        title: event.data.title,
+        url: event.data.url,
+        content: event.data.content,
+        message: event.data.message,
+        error: event.data.error,
+      });
+    }
+    window.addEventListener("message", handleMessage);
+    window.postMessage(
+      {
+        channel: BROWSER_BRIDGE_CHANNEL,
+        type: "execute",
+        action: {
+          action_id: actionId,
+          authorization: sessionToken,
+        },
+      },
+      window.location.origin,
+    );
+  }).catch(async (error) => {
+    try {
+      return await api("/browser/result", {
+        method: "POST",
+        body: JSON.stringify({
+          action_id: actionId,
+          success: false,
+          error: "The Chrome bridge did not return a result.",
+          response_language: preferences.responseLanguage,
+        }),
+      });
+    } catch {
+      throw error;
+    }
+  });
+  if (extensionResult.status === "failed") return extensionResult;
+  return api("/browser/result", {
+    method: "POST",
+    body: JSON.stringify({
+      action_id: actionId,
+      ...extensionResult,
+      response_language: preferences.responseLanguage,
+    }),
+  });
+}
+
+document.getElementById("approve-button").addEventListener("click", () => {
+  void resolveConfirmation(true);
+});
+document.getElementById("deny-button").addEventListener("click", () => {
+  void resolveConfirmation(false);
+});
+
+function updateClock() {
+  const now = new Date();
+  const clock = document.getElementById("clock");
+  const date = document.getElementById("calendar-date");
+  const timeFormatter = new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: !preferences.clock24Hour,
+  });
+  clock.textContent = `${timeFormatter.format(now).toUpperCase()} IST`;
+  clock.dateTime = now.toISOString();
+  date.textContent = new Intl.DateTimeFormat("en-IN", {
+    timeZone: IST_TIME_ZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(now);
+  date.dateTime = now.toISOString();
+}
+
+function setBatteryUnavailable(message) {
+  const batteryStatus = document.getElementById("battery-status");
+  batteryStatus.dataset.state = "unavailable";
+  batteryStatus.setAttribute("aria-label", "Battery status unavailable");
+  batteryStatus.title = message;
+  document.getElementById("battery-percent").textContent = "--%";
+  document.getElementById("battery-state").textContent = "UNAVAILABLE";
+  document.getElementById("battery-fill").style.width = "0%";
+}
+
+async function initializeBatteryStatus() {
+  if (typeof navigator.getBattery !== "function") {
+    setBatteryUnavailable("Battery details are not available in this browser or device.");
+    return;
+  }
+
+  try {
+    const battery = await navigator.getBattery();
+    const renderBatteryStatus = () => {
+      if (
+        !Number.isFinite(battery.level) ||
+        battery.level < 0 ||
+        battery.level > 1 ||
+        typeof battery.charging !== "boolean"
+      ) {
+        setBatteryUnavailable("The browser returned invalid battery information.");
+        return;
+      }
+
+      const percent = Math.round(battery.level * 100);
+      const state = battery.charging ? "CHARGING" : "ON BATTERY";
+      const batteryStatus = document.getElementById("battery-status");
+      batteryStatus.dataset.state = battery.charging
+        ? "charging"
+        : percent <= 20
+          ? "low"
+          : "normal";
+      batteryStatus.setAttribute(
+        "aria-label",
+        `Battery ${percent}%, ${state.toLowerCase()}`,
+      );
+      document.getElementById("battery-percent").textContent = `${percent}%`;
+      document.getElementById("battery-state").textContent = state;
+      document.getElementById("battery-fill").style.width = `${percent}%`;
+
+      let title = `Battery ${percent}%, ${state.toLowerCase()}.`;
+      if (
+        battery.charging &&
+        Number.isFinite(battery.chargingTime) &&
+        battery.chargingTime > 0
+      ) {
+        const estimatedFullTime = new Date(
+          Date.now() + battery.chargingTime * 1000,
+        );
+        const formatter = new Intl.DateTimeFormat("en-IN", {
+          timeZone: IST_TIME_ZONE,
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: !preferences.clock24Hour,
+        });
+        title += ` Estimated full charge at ${formatter.format(estimatedFullTime).toUpperCase()} IST.`;
+      }
+      batteryStatus.title = title;
+    };
+
+    battery.addEventListener("levelchange", renderBatteryStatus);
+    battery.addEventListener("chargingchange", renderBatteryStatus);
+    battery.addEventListener("chargingtimechange", renderBatteryStatus);
+    renderBatteryStatus();
+  } catch (error) {
+    const message = error instanceof Error
+      ? `Battery status could not be read: ${error.message}`
+      : "Battery status could not be read.";
+    setBatteryUnavailable(message);
+  }
+}
+
+async function requestApiProviderAction(
+  toolName,
+  argumentsValue,
+  userMessage,
+  statusTarget = apiProviderStatus,
+) {
+  try {
+    const response = await api(`/tools/${toolName}`, {
+      method: "POST",
+      body: JSON.stringify({ arguments: argumentsValue }),
+    });
+    if (
+      response.status !== "pending_confirmation" ||
+      typeof response.action_id !== "string"
+    ) {
+      throw new Error("Settings change did not enter the approval flow.");
+    }
+    closeSettingsForConfirmation();
+    addLine("YOU", userMessage, "speaker-user");
+    showConfirmation(response.action_id, response.summary, response.tool_name);
+  } catch (error) {
+    statusTarget.textContent =
+      error instanceof Error ? error.message : "Settings could not be changed.";
+  }
+}
+
+apiProviderSelect.addEventListener("change", () => {
+  const selectedProvider = apiProviders.get(apiProviderSelect.value);
+  apiProviderKey.value = "";
+  apiProviderModel.value = selectedProvider?.model || "";
+  apiProviderModel.dataset.provider = apiProviderSelect.value;
+  updateApiProviderControls();
+});
+
+saveApiProviderKeyButton.addEventListener("click", async () => {
+  const provider = apiProviderSelect.value;
+  const model = apiProviderModel.value.trim();
+  const apiKey = apiProviderKey.value;
+  if (!["openai", "gemini", "claude"].includes(provider)) {
+    apiProviderStatus.textContent = "Select an external API provider first.";
+    return;
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u.test(model)) {
+    apiProviderStatus.textContent = "Enter a valid model ID from the provider.";
+    apiProviderModel.focus();
+    return;
+  }
+  if (apiKey.length < 12 || apiKey.length > 512) {
+    apiProviderStatus.textContent = "Enter an API key with 12–512 characters.";
+    apiProviderKey.focus();
+    return;
+  }
+  apiProviderKey.value = "";
+  await requestApiProviderAction(
+    "save_api_credential",
+    { provider, model, api_key: apiKey },
+    `Save ${apiProviders.get(provider)?.name || "API provider"} key`,
+  );
+});
+
+removeApiProviderKeyButton.addEventListener("click", async () => {
+  const provider = apiProviderSelect.value;
+  if (!["openai", "gemini", "claude"].includes(provider)) return;
+  await requestApiProviderAction(
+    "remove_api_credential",
+    { provider },
+    `Delete saved ${apiProviders.get(provider)?.name || "API provider"} key`,
+  );
+});
+
+activateApiProviderButton.addEventListener("click", async () => {
+  const provider = apiProviderSelect.value;
+  if (!apiProviders.has(provider)) return;
+  await requestApiProviderAction(
+    "select_api_provider",
+    { provider },
+    `Use ${apiProviders.get(provider)?.name || "selected provider"} for chat`,
+  );
+});
+
+document.getElementById("settings-button").addEventListener("click", openSettings);
+generalSettingsButton.addEventListener("click", () => {
+  resetPasswordForm();
+  resetWebsitePasswordForm();
+  showSettingsSection("general");
+});
+providerSettingsButton.addEventListener("click", () => {
+  showSettingsSection("provider");
+});
+localSystemSettingsButton.addEventListener("click", () => {
+  showSettingsSection("local-system");
+});
+customSettingsButton.addEventListener("click", () => {
+  showSettingsSection("custom");
+});
+displaySettingsButton.addEventListener("click", () => {
+  showSettingsSection("display");
+  void refreshSystemDisplayBrightness();
+});
+profileSettingsButton.addEventListener("click", () => {
+  showSettingsSection("profile");
+});
+contactDeveloperButton.addEventListener("click", () => {
+  showSettingsSection("contact-developer");
+});
+securitySettingsButton.addEventListener("click", () => {
+  showSettingsSection("security");
+});
+document.getElementById("reset-api-provider-form").addEventListener("click", () => {
+  apiProviderSelect.value = activeApiProvider;
+  apiProviderModel.value = apiProviders.get(activeApiProvider)?.model || "";
+  apiProviderModel.dataset.provider = activeApiProvider;
+  apiProviderKey.value = "";
+  updateApiProviderControls();
+});
+speechRecognitionModelSelect.addEventListener(
+  "change",
+  updateSpeechRecognitionModelControls,
+);
+resetSpeechRecognitionModelButton.addEventListener(
+  "click",
+  resetSpeechRecognitionModelSelection,
+);
+saveSpeechRecognitionModelButton.addEventListener("click", () => {
+  const modelId = speechRecognitionModelSelect.value;
+  const model = availableSpeechRecognitionModels.get(modelId);
+  if (!model) {
+    speechRecognitionModelStatus.textContent =
+      "Select an installed local speech-to-text model.";
+    return;
+  }
+  void requestApiProviderAction(
+    "select_voice_recognizer_model",
+    { model_id: modelId },
+    `Request approval to use ${model.name} for local speech recognition`,
+    speechRecognitionModelStatus,
+  );
+});
+applyDesktopRecognitionLanguageButton.addEventListener("click", () => {
+  const language = document.getElementById("recognition-language").value;
+  const languageName = SPEECH_RECOGNITION_LANGUAGE_NAMES[language];
+  if (!languageName) {
+    desktopRecognitionLanguageStatus.textContent =
+      "Choose English, Tamil, or Hindi before applying the desktop setting.";
+    return;
+  }
+  void requestApiProviderAction(
+    "select_voice_recognition_language",
+    { language },
+    `Request approval to use ${languageName} for native desktop speech recognition`,
+    desktopRecognitionLanguageStatus,
+  );
+});
+document.getElementById("reset-custom-settings").addEventListener("click", () => {
+  if (!window.confirm(
+    "Reset Custom JARVIS to the default response language, voice recognition language, and speech settings?",
+  )) {
+    const status = document.getElementById("custom-settings-reset-status");
+    if (status) status.textContent = "Reset cancelled. Current custom settings were kept.";
+    return;
+  }
+  document.getElementById("response-language").value =
+    DEFAULT_PREFERENCES.responseLanguage;
+  document.getElementById("recognition-language").value =
+    DEFAULT_PREFERENCES.recognitionLanguage;
+  document.getElementById("speech-speed").value =
+    String(DEFAULT_PREFERENCES.speechSpeed);
+  document.getElementById("speech-clarity").value =
+    String(DEFAULT_PREFERENCES.speechClarity);
+  microphoneDeviceSelect.value = DEFAULT_PREFERENCES.microphoneDeviceId;
+  updateSpeechSettingLabels();
+  updateDesktopRecognitionLanguageStatus(
+    desktopRecognitionLanguage,
+    pendingDesktopRecognitionLanguage,
+    desktopRecognitionLanguageEnvironmentControlled,
+  );
+  const status = document.getElementById("custom-settings-reset-status");
+  if (status) status.textContent = "Custom JARVIS defaults selected. Choose SAVE SETTINGS to apply them.";
+});
+document.getElementById("reset-voice-provider").addEventListener("click", () => {
+  if (!availableVoiceModels.has(defaultVoiceModel)) {
+    voiceProviderStatus.textContent =
+      "No installed English voice model is available to select.";
+    return;
+  }
+  voiceModelSelect.value = defaultVoiceModel;
+  voiceProviderStatus.textContent = "Default voice selected. Save to apply.";
+});
+saveVoiceProviderButton.addEventListener("click", () => {
+  const voiceModel = voiceModelSelect.value;
+  const voiceName = availableVoiceModels.get(voiceModel);
+  if (!voiceName) {
+    voiceProviderStatus.textContent = "Choose an installed English voice model.";
+    addLine("SYSTEM", "Choose an installed English voice model.", "system-line");
+    return;
+  }
+  const nextPreferences = { ...preferences, voiceModel };
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(nextPreferences));
+  } catch (error) {
+    const message = `Voice provider preference could not be saved: ${error.message}`;
+    voiceProviderStatus.textContent = message;
+    addLine("SYSTEM", message, "system-line");
+    return;
+  }
+  preferences = nextPreferences;
+  applyPreferences();
+  voiceProviderStatus.textContent = `${voiceName} is saved for English spoken replies.`;
+});
+document.getElementById("reset-display-settings").addEventListener("click", () => {
+  document.getElementById("theme-mode").value = DEFAULT_PREFERENCES.themeMode;
+  document.getElementById("interface-brightness").value =
+    String(DEFAULT_PREFERENCES.interfaceBrightness);
+  updateBrightnessLabel();
+  document.getElementById("interface-font-size").value =
+    String(DEFAULT_PREFERENCES.fontSizePercent);
+  updateFontSizeLabel();
+  accentColorSelect.value = DEFAULT_PREFERENCES.accent;
+  previewMiniTheme(DEFAULT_PREFERENCES.accent);
+  document.getElementById("clock-format").value =
+    DEFAULT_PREFERENCES.clock24Hour ? "24" : "12";
+  document.getElementById("auto-scroll").checked =
+    DEFAULT_PREFERENCES.autoScroll;
+});
+refreshSystemDisplayBrightnessButton.addEventListener("click", () => {
+  void refreshSystemDisplayBrightness();
+});
+systemDisplayBrightnessInput.addEventListener("input", () => {
+  updateSystemDisplayBrightnessControls();
+  const brightness = systemDisplayBrightnessInput.value;
+  systemDisplayBrightnessStatus.textContent =
+    `Selected Windows system brightness: ${brightness}%. Applying it requires approval.`;
+});
+applySystemDisplayBrightnessButton.addEventListener("click", () => {
+  const brightness = Number(systemDisplayBrightnessInput.value);
+  if (
+    currentSystemBrightnessLevels === null ||
+    !Number.isInteger(brightness) ||
+    brightness < 0 ||
+    brightness > 100
+  ) {
+    systemDisplayBrightnessStatus.textContent =
+      "Refresh Windows brightness and choose a level from 0% to 100%.";
+    return;
+  }
+  systemDisplayBrightnessStatus.textContent =
+    `Waiting for approval to set Windows system brightness to ${brightness}%.`;
+  void requestApiProviderAction(
+    "set_system_display_brightness",
+    { brightness },
+    `Set Windows system display brightness to ${brightness}%`,
+    systemDisplayBrightnessStatus,
+  );
+});
+document.getElementById("reset-local-system-settings").addEventListener("click", () => {
+  microphoneDeviceSelect.value = DEFAULT_PREFERENCES.microphoneDeviceId;
+  document.getElementById("recognition-language").value =
+    pendingDesktopRecognitionLanguage ||
+    desktopRecognitionLanguage ||
+    DEFAULT_PREFERENCES.recognitionLanguage;
+  updateDesktopRecognitionLanguageStatus(
+    desktopRecognitionLanguage,
+    pendingDesktopRecognitionLanguage,
+    desktopRecognitionLanguageEnvironmentControlled,
+  );
+});
+document.getElementById("reset-personal-profile").addEventListener("click", () => {
+  void loadPersonalProfile();
+});
+document.getElementById("reset-session-password-form").addEventListener("click", () => {
+  resetPasswordForm();
+});
+document.getElementById("reset-website-password-form").addEventListener("click", () => {
+  resetWebsitePasswordForm();
+});
+document.getElementById("refresh-microphones").addEventListener("click", () => {
+  void refreshMicrophoneDevices({ requestPermission: true });
+});
+document.getElementById("save-personal-profile").addEventListener("click", async () => {
+  if (!personalProfileLoaded) {
+    personalProfileStatus.textContent =
+      "Load the encrypted profile before saving to preserve existing details.";
+    return;
+  }
+  if (!profileEmailInput.reportValidity()) return;
+  const saveButton = document.getElementById("save-personal-profile");
+  saveButton.disabled = true;
+  personalProfileStatus.textContent = "Requesting approval…";
+  try {
+    const response = await api("/tools/save_personal_profile", {
+      method: "POST",
+      body: JSON.stringify({
+        arguments: {
+          name: profileNameInput.value.trim(),
+          email: profileEmailInput.value.trim(),
+          father_name: profileFatherNameInput.value.trim(),
+          address: profileAddressInput.value.trim(),
+        },
+      }),
+    });
+    if (response.status !== "pending_confirmation") {
+      throw new Error("Profile changes were not staged for approval.");
+    }
+    personalProfileStatus.textContent = "Waiting for your approval.";
+    closeSettingsForConfirmation();
+    showConfirmation(response.action_id, response.summary, response.tool_name);
+  } catch (error) {
+    personalProfileStatus.textContent = "Profile could not be saved.";
+    addLine("SYSTEM", error.message, "system-line");
+  } finally {
+    saveButton.disabled = !personalProfileLoaded;
+  }
+});
+summarizeTextForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = summaryTextInput.value;
+  if (!text.trim()) return;
+  const submitButton = summarizeTextForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  summaryOutput.hidden = true;
+  summaryStatus.textContent = "Summarizing with the local AI model…";
+  try {
+    const response = await api("/summarize", {
+      method: "POST",
+      body: JSON.stringify({
+        source: document.getElementById("summary-source").value,
+        text,
+        response_language: preferences.responseLanguage,
+      }),
+    });
+    if (typeof response.summary !== "string" || !response.summary.trim()) {
+      throw new Error("The local AI model returned an empty summary.");
+    }
+    summaryOutput.textContent = response.summary;
+    summaryOutput.hidden = false;
+    summaryStatus.textContent = "Summary complete. Source text was not saved.";
+  } catch (error) {
+    summaryStatus.textContent = `Local summary failed: ${error.message}`;
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+document.getElementById("close-settings").addEventListener("click", () => {
+  settingsModal.close();
+});
+settingsModal.addEventListener("close", () => {
+  settingsSaveStatus.textContent = "";
+  resetPasswordForm();
+  resetWebsitePasswordForm();
+  apiProviderKey.value = "";
+  accentColorSelect.value = preferences.accent;
+  previewMiniTheme(preferences.accent);
+});
+document.getElementById("speech-speed").addEventListener("input", updateSpeechSettingLabels);
+document.getElementById("speech-clarity").addEventListener("input", updateSpeechSettingLabels);
+document.getElementById("recognition-language").addEventListener("change", () => {
+  updateDesktopRecognitionLanguageStatus(
+    desktopRecognitionLanguage,
+    pendingDesktopRecognitionLanguage,
+    desktopRecognitionLanguageEnvironmentControlled,
+  );
+});
+document.getElementById("interface-brightness").addEventListener(
+  "input",
+  updateBrightnessLabel,
+);
+document.getElementById("interface-font-size").addEventListener(
+  "input",
+  updateFontSizeLabel,
+);
+accentColorSelect.addEventListener("change", () => {
+  previewMiniTheme(accentColorSelect.value);
+});
+for (const input of [apiProviderModel, apiProviderKey]) {
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") event.preventDefault();
+  });
+}
+function reportSettingsValidation(_speaker, message) {
+  settingsSaveStatus.textContent = message;
+}
+
+document.getElementById("settings-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const displayName = document.getElementById("display-name").value.trim();
+  const ownerName = document.getElementById("owner-name").value.trim();
+  const userMessageName = document.getElementById("user-message-name").value.trim();
+  if (displayName.length > 32) {
+    reportSettingsValidation("SYSTEM", "Greeting names must be 32 characters or fewer.", "system-line");
+    return;
+  }
+  if (
+    !ownerName ||
+    ownerName.length > 60 ||
+    /[\u0000-\u001f\u007f]/u.test(ownerName)
+  ) {
+    reportSettingsValidation("SYSTEM", "Enter a valid name of up to 60 characters.", "system-line");
+    return;
+  }
+  if (
+    !userMessageName ||
+    userMessageName.length > 60 ||
+    /[\u0000-\u001f\u007f]/u.test(userMessageName)
+  ) {
+    reportSettingsValidation("SYSTEM", "Enter a valid conversation name of up to 60 characters.", "system-line");
+    return;
+  }
+  const speechSpeed = Number(document.getElementById("speech-speed").value);
+  const speechClarity = Number(document.getElementById("speech-clarity").value);
+  const voiceModel = voiceModelSelect.value || preferences.voiceModel;
+  const responseLanguage = document.getElementById("response-language").value;
+  const microphoneDeviceId = microphoneDeviceSelect.value;
+  if (
+    !Number.isFinite(speechSpeed) ||
+    speechSpeed < 0.75 ||
+    speechSpeed > 1.25 ||
+    !Number.isFinite(speechClarity) ||
+    speechClarity < 0 ||
+    speechClarity > 1
+  ) {
+    reportSettingsValidation("SYSTEM", "Speech settings are outside the supported range.", "system-line");
+    return;
+  }
+  if (!["english", "tamil", "thanglish"].includes(responseLanguage)) {
+    reportSettingsValidation("SYSTEM", "Choose English, Tamil, or Thanglish as the response language.", "system-line");
+    return;
+  }
+  const recognitionLanguage = document.getElementById(
+    "recognition-language",
+  ).value;
+  if (!["en", "ta", "hi"].includes(recognitionLanguage)) {
+    reportSettingsValidation(
+      "SYSTEM",
+      "Choose English, Tamil, or Hindi as the voice recognition language.",
+      "system-line",
+    );
+    return;
+  }
+  const themeMode = document.getElementById("theme-mode").value;
+  const interfaceBrightness = Number(
+    document.getElementById("interface-brightness").value,
+  );
+  const fontSizePercent = Number(
+    document.getElementById("interface-font-size").value,
+  );
+  const clockFormat = document.getElementById("clock-format").value;
+  if (
+    !["dark", "light", "glass"].includes(themeMode) ||
+    !Number.isInteger(interfaceBrightness) ||
+    interfaceBrightness < 60 ||
+    interfaceBrightness > 100 ||
+    (interfaceBrightness - 60) % 5 !== 0 ||
+    !Number.isInteger(fontSizePercent) ||
+    fontSizePercent < 80 ||
+    fontSizePercent > 100 ||
+    (fontSizePercent - 80) % 5 !== 0 ||
+    !["12", "24"].includes(clockFormat)
+  ) {
+    reportSettingsValidation("SYSTEM", "Choose valid display, brightness, and clock settings.", "system-line");
+    return;
+  }
+  if (
+    availableVoiceModels.size > 0 &&
+    !availableVoiceModels.has(voiceModel)
+  ) {
+    reportSettingsValidation("SYSTEM", "Choose an installed English voice model.", "system-line");
+    return;
+  }
+  const nextPreferences = {
+    ...preferences,
+    displayName,
+    ownerName,
+    userMessageName,
+    accent: accentColorSelect.value,
+    responseLanguage,
+    recognitionLanguage,
+    themeMode,
+    interfaceBrightness,
+    fontSizePercent,
+    clock24Hour: clockFormat === "24",
+    autoScroll: document.getElementById("auto-scroll").checked,
+    speechSpeed,
+    speechClarity,
+    voiceModel,
+    microphoneDeviceId,
+  };
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(nextPreferences));
+  } catch (error) {
+    settingsSaveStatus.textContent = "Settings could not be saved.";
+    reportSettingsValidation("SYSTEM", `Interface preferences could not be saved: ${error.message}`, "system-line");
+    return;
+  }
+  const microphoneChanged = (
+    nextPreferences.microphoneDeviceId !== preferences.microphoneDeviceId
+  );
+  preferences = nextPreferences;
+  ownerNameCustomized = true;
+  applyPreferences();
+  settingsSaveStatus.textContent = "Settings saved in this browser.";
+  if (microphoneChanged && voiceEnabled) {
+    disableVoice();
+    reportSettingsValidation(
+      "SYSTEM",
+      "Microphone input changed. Turn MIC ON to apply it.",
+      "system-line",
+      "processing",
+    );
+  }
+});
+document.getElementById("reset-settings").addEventListener("click", () => {
+  try {
+    localStorage.removeItem(PREFERENCES_KEY);
+  } catch (error) {
+    settingsSaveStatus.textContent = "Settings could not be reset.";
+    addLine("SYSTEM", `Interface preferences could not be reset: ${error.message}`, "system-line");
+    return;
+  }
+  ownerNameCustomized = false;
+  preferences = {
+    ...DEFAULT_PREFERENCES,
+    ownerName: defaultOwnerName,
+    voiceModel: defaultVoiceModel || DEFAULT_PREFERENCES.voiceModel,
+  };
+  applyPreferences();
+  syncSettingsFields();
+  settingsSaveStatus.textContent = "Interface preferences reset to defaults.";
+  openSettings();
+});
+
+document.getElementById("generate-session-password").addEventListener("click", () => {
+  const generated = generateSecurePassword(12);
+  newSessionPassword.value = generated;
+  confirmSessionPassword.value = generated;
+  passwordError.textContent = "";
+});
+
+function generateSecurePassword(length = 43) {
+  const bytes = crypto.getRandomValues(new Uint8Array(Math.ceil(length * 3 / 4)));
+  const binary = String.fromCharCode(...bytes);
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "")
+    .slice(0, length);
+}
+
+document.getElementById("generate-website-password").addEventListener("click", () => {
+  const generated = generateSecurePassword();
+  newWebsitePassword.value = generated;
+  confirmWebsitePassword.value = generated;
+  websitePasswordError.textContent = "";
+});
+
+document.getElementById("forgot-website-password").addEventListener("click", async () => {
+  try {
+    const response = await api("/tools/request_website_password_reset", {
+      method: "POST",
+      body: JSON.stringify({ arguments: {} }),
+    });
+    if (
+      response.status !== "pending_confirmation" ||
+      typeof response.action_id !== "string"
+    ) {
+      throw new Error("Reset-code request did not enter the approval flow.");
+    }
+    closeSettingsForConfirmation();
+    addLine("YOU", "Request website password reset code", "speaker-user");
+    showConfirmation(response.action_id, response.summary, response.tool_name);
+  } catch (error) {
+    websitePasswordManagerStatus.dataset.state = "ready";
+    websitePasswordManagerStatus.textContent = "READY";
+    websitePasswordError.textContent =
+      error instanceof Error ? error.message : "Reset-code request failed.";
+  }
+});
+
+document.getElementById("reveal-website-password").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  const revealing = newWebsitePassword.type === "password";
+  newWebsitePassword.type = revealing ? "text" : "password";
+  button.textContent = revealing ? "HIDE" : "SHOW";
+  button.setAttribute("aria-pressed", String(revealing));
+});
+
+function resetWebsitePasswordForm() {
+  websitePasswordForm.reset();
+  currentWebsitePasswordField.hidden = false;
+  currentWebsitePassword.required = true;
+  websiteResetCodeField.hidden = true;
+  websiteResetCode.required = false;
+  newWebsitePassword.type = "password";
+  const revealButton = document.getElementById("reveal-website-password");
+  revealButton.textContent = "SHOW";
+  revealButton.setAttribute("aria-pressed", "false");
+  websitePasswordError.textContent = "";
+}
+
+websitePasswordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const currentPassword = currentWebsitePassword.value;
+  const resetCode = websiteResetCode.value.trim();
+  const newPassword = newWebsitePassword.value;
+  if (!resetCode && !/^[A-Za-z0-9_-]{32,128}$/.test(currentPassword)) {
+    websitePasswordError.textContent =
+      "Enter your current 32–128 character JARVIS password.";
+    currentWebsitePassword.focus();
+    return;
+  }
+  if (resetCode && !/^[A-Za-z0-9_-]{12}$/.test(resetCode)) {
+    websitePasswordError.textContent =
+      "Enter the 12-character one-time reset code.";
+    websiteResetCode.focus();
+    return;
+  }
+  if ([...newPassword].length < 16 || [...newPassword].length > 128) {
+    websitePasswordError.textContent = "Use a password with 16–128 characters.";
+    return;
+  }
+  if (newPassword !== confirmWebsitePassword.value) {
+    websitePasswordError.textContent = "The passwords do not match.";
+    return;
+  }
+
+  websitePasswordError.textContent = "";
+  websitePasswordManagerStatus.dataset.state = "pending";
+  websitePasswordManagerStatus.textContent = "APPROVAL REQUIRED";
+  try {
+    const response = await api("/tools/change_website_password", {
+      method: "POST",
+      body: JSON.stringify({
+        arguments: resetCode
+          ? { reset_code: resetCode, new_password: newPassword }
+          : { current_password: currentPassword, new_password: newPassword },
+      }),
+    });
+    if (
+      response.status !== "pending_confirmation" ||
+      typeof response.action_id !== "string"
+    ) {
+      throw new Error("Website password change did not enter the approval flow.");
+    }
+    resetWebsitePasswordForm();
+    closeSettingsForConfirmation();
+    addLine("YOU", "Change website visitor password", "speaker-user");
+    showConfirmation(response.action_id, response.summary, response.tool_name);
+  } catch (error) {
+    const message = error.message;
+    resetWebsitePasswordForm();
+    websitePasswordManagerStatus.dataset.state = "ready";
+    websitePasswordManagerStatus.textContent = "READY";
+    websitePasswordError.textContent = message;
+  }
+});
+
+document.getElementById("reveal-session-password").addEventListener("click", (event) => {
+  const button = event.currentTarget;
+  const revealing = newSessionPassword.type === "password";
+  newSessionPassword.type = revealing ? "text" : "password";
+  button.textContent = revealing ? "HIDE" : "SHOW";
+  button.setAttribute("aria-pressed", String(revealing));
+});
+
+passwordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const currentPassword = currentSessionPassword.value;
+  const newPassword = newSessionPassword.value;
+  if (
+    newPassword.length < 4 ||
+    newPassword.length > 12 ||
+    !/^[\x20-\x7E]+$/.test(newPassword) ||
+    newPassword !== newPassword.trim()
+  ) {
+    passwordError.textContent =
+      "Use 4–12 printable characters without leading or trailing spaces.";
+    return;
+  }
+  if (newPassword === currentPassword) {
+    passwordError.textContent = "Choose a new password different from the current one.";
+    return;
+  }
+  if (newPassword !== confirmSessionPassword.value) {
+    passwordError.textContent = "The passwords do not match.";
+    return;
+  }
+
+  passwordError.textContent = "";
+  try {
+    const response = await api("/tools/change_session_password", {
+      method: "POST",
+      body: JSON.stringify({
+        arguments: {
+          current_password: currentPassword,
+          new_password: newPassword,
+        },
+      }),
+    });
+    if (
+      response.status !== "pending_confirmation" ||
+      typeof response.action_id !== "string"
+    ) {
+      throw new Error("Password change did not enter the approval flow.");
+    }
+    pendingSessionPassword = newPassword;
+    resetPasswordForm();
+    closeSettingsForConfirmation();
+    addLine("YOU", "Change local app password", "speaker-user");
+    showConfirmation(
+      response.action_id,
+      response.summary,
+      response.tool_name,
+    );
+  } catch (error) {
+    currentSessionPassword.value = "";
+    passwordError.textContent = error.message;
+  }
+});
+
+document.getElementById("clear-transcript").addEventListener("click", () => {
+  if (!window.confirm("Clear the messages shown in this page? This does not delete saved notes or tasks.")) return;
+  transcript.replaceChildren();
+  lastAssistantReply = "";
+});
+
+
+updateClock();
+void initializeBatteryStatus();
+window.setInterval(updateClock, 30000);
+loadPreferences();
+window.setInterval(() => {
+  if (sessionToken && document.visibilityState === "visible") {
+    void updateStatus().catch(() => {});
+  }
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && sessionToken) {
+    void updateStatus().catch(() => {});
+  }
+});
+
+window.addEventListener("error", (event) => {
+  if (event.error instanceof Error) {
+    addLine("SYSTEM", `Interface error: ${event.error.message}`, "system-line");
+  }
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const message = event.reason instanceof Error
+    ? event.reason.message
+    : "An unexpected interface request failed.";
+  addLine("SYSTEM", message, "system-line");
+});
+
+void (async () => {
+  try {
+    if (!(await obtainToken())) return;
+    await updateStatus();
+  } catch (error) {
+    addLine("SYSTEM", error.message, "system-line");
+  }
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch((error) => {
+      addLine(
+        "SYSTEM",
+        `Offline installation support is unavailable: ${error.message}`,
+        "system-line",
+      );
+    });
+  });
+}
